@@ -26,6 +26,7 @@ import {
 	setEnabledModels,
 } from "./providerModels";
 import {
+	coerceRangePreset,
 	coerceReportLanguage,
 	coerceSelectedTemplateId,
 	coerceTemplates,
@@ -77,6 +78,10 @@ export function normalizeSettings(raw: unknown): NormalizedSettings {
 	// 日期口径：**空数组是合法值**（= 自动筛选关闭），不再被静默改回默认（#46 的用户可见修正）。
 	// 数组内容原样保留——过滤非法项是变更侧规则，载入不做。
 	if (Array.isArray(data.dateFields)) settings.dateFields = data.dateFields.slice();
+	// 默认区间（#118 / ADR-0037）：**单选枚举没有"无效档"**，非法值兜底为 week。
+	// 这与 dateFields「载入原样保留」刻意不同：列表能表达空集，枚举不能，兜底才不会让
+	// 界面对着一个没有合法取值的下拉。载入本身不因兜底落盘（值已是默认时不改写）。
+	settings.defaultRangePreset = coerceRangePreset(data.defaultRangePreset);
 	const weekStartsOnMonday = coerceWeekStartsOnMonday(data.weekStartsOnMonday);
 	if (weekStartsOnMonday !== null) settings.weekStartsOnMonday = weekStartsOnMonday;
 	settings.language = coerceReportLanguage(data.language);

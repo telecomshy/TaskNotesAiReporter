@@ -14,6 +14,7 @@ import type { TaskRepository } from "../tasks/repository";
 import type { GenerateEntry } from "../report/generate";
 import type { SettingsSnapshot } from "../settings/owner";
 import type { AppSettings } from "../settings/appSettings";
+import { coerceDateFields } from "../settings/values";
 import type { ThinkingTestStateSlice } from "../ai/thinkingTest";
 import type { Translator, UiLanguage } from "../i18n";
 import { describeReportFailure } from "../report/errorMessage";
@@ -27,7 +28,7 @@ import {
 /** 弹窗的依赖面（#101 封闭清单）：视图读设置快照、模板选择落 appSettings、重测走窄切片。 */
 export interface ReportModalContext {
 	app: App;
-	/** 设置快照（视图读：dateFields / weekStartsOnMonday / templates / selectedTemplateId / timeoutSeconds）。 */
+	/** 设置快照（视图读：dateFields / defaultRangePreset / weekStartsOnMonday / templates / selectedTemplateId / timeoutSeconds）。 */
 	settings: SettingsSnapshot;
 	/** 非供应商设置门面：footer 记住所选模板。 */
 	appSettings: AppSettings;
@@ -101,7 +102,9 @@ export class ReportModal extends Modal {
 		const statuses = await repository.statuses();
 		this.selectionView = new TaskSelectionView({
 			container: this.bodyEl,
-			dateFields: this.ctx.settings.dateFields,
+			// 注入前值域收口：去重、丢弃非法字段名（#118 / ADR-0037）。
+			dateFields: coerceDateFields(this.ctx.settings.dateFields) ?? [],
+			defaultRangePreset: this.ctx.settings.defaultRangePreset,
 			statuses,
 			weekStartsOnMonday: this.ctx.settings.weekStartsOnMonday,
 			t: this.ctx.t,

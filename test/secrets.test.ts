@@ -19,6 +19,7 @@ function settingsWith(providers: TaskNotesAIHelperSettings["providers"]): TaskNo
 		timeoutSeconds: 60,
 		reportFolder: "TaskNotes/Reports",
 		dateFields: ["completedDate"],
+		defaultRangePreset: "week",
 		weekStartsOnMonday: true,
 		language: "English",
 		uiLanguage: "auto",

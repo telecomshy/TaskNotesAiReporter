@@ -71,21 +71,21 @@ function normalize(start: string, end: string): DateRange {
 	return start <= end ? { start, end } : { start: end, end: start };
 }
 
-/** pick → 日历处置：rebuild（重建＋收起）/ clear（清选择）/ keep（不动，complete 时收起）。 */
-export type CalendarEffect = "rebuild" | "clear" | "keep";
+/** pick → 日历处置：rebuild（重建＋收起）/ open（重建＋展开）/ keep（不动）。 */
+export type CalendarEffect = "rebuild" | "open" | "keep";
 
 /**
- * pick → 日历处置：「怎么调日历」的知识（ADR-0023）：快捷周期与清空把区间整个换掉，重建并收起；
- * 打开自定义时 preset 来源的区间让位，清掉日历上已点的选择；日历内点击不能重建——
- * 两次点击的起点由组件自己保留，重建会丢。
+ * pick → 日历处置：「怎么调日历」的知识（ADR-0023）：
+ * 周期预设把区间整个换掉，重建并收起；打开自定义时把来源切到日历，按当前区间重建并展开；
+ * 日历内点击不能重建——两次点击的起点由组件自己保留，重建会丢。
+ * #118 起没有「清除区间」，因此没有 clear 处置。
  */
 export function calendarEffect(pick: RangePick): CalendarEffect {
 	switch (pick.kind) {
 		case "preset":
-		case "clear":
 			return "rebuild";
 		case "open-custom":
-			return "clear";
+			return "open";
 		case "custom":
 			return "keep";
 	}

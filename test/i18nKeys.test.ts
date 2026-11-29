@@ -20,7 +20,10 @@ import ts from "typescript";
 import {
 	BUNDLES,
 	PRESET_NAME_KEYS,
+	RANGE_PRESET_CUSTOM_KEY,
+	RANGE_PRESET_LABEL_KEYS,
 	THINKING_VERDICT_NOTICE_KEYS,
+	dateFieldChipLabelKey,
 	dateFieldLabelKey,
 	thinkingDisplayCopy,
 } from "../src/i18n";
@@ -125,12 +128,21 @@ test("静态 t(\"…\") 用到的键都在中英两本词典里", () => {
 	assertRegistered(used, "静态调用点");
 });
 
-test("动态键（日期口径 / 显示矩阵 / 思考判定 / 预设名）都已登记", () => {
+test("动态键（日期口径 / 口径胶囊 / 周期预设 / 显示矩阵 / 思考判定 / 预设名）都已登记", () => {
 	const entries: UsedKey[] = [
 		...DATE_FIELDS.map((field) => ({
 			key: dateFieldLabelKey(field),
 			where: "DATE_FIELDS",
 		})),
+		...DATE_FIELDS.map((field) => ({
+			key: dateFieldChipLabelKey(field),
+			where: "DATE_FIELDS.chip",
+		})),
+		...Object.values(RANGE_PRESET_LABEL_KEYS).map((key) => ({
+			key,
+			where: "RANGE_PRESET_LABEL_KEYS",
+		})),
+		{ key: RANGE_PRESET_CUSTOM_KEY, where: "RANGE_PRESET_CUSTOM_KEY" },
 		...Object.values(thinkingDisplayCopy).flatMap((copy) => [
 			{ key: copy.badge, where: "thinkingDisplayCopy.badge" },
 			{ key: copy.footnote, where: "thinkingDisplayCopy.footnote" },

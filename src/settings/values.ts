@@ -13,7 +13,9 @@
 import {
 	DEFAULT_SETTINGS,
 	DATE_FIELDS,
+	isRangePreset,
 	type DateField,
+	type RangePreset,
 	type ReportTemplate,
 } from "../types";
 import type { UiLanguageSetting } from "../i18n";
@@ -75,6 +77,17 @@ export function coerceUiLanguage(value: unknown): UiLanguageSetting {
 	return UI_LANGUAGE_VALUES.includes(value as UiLanguageSetting)
 		? (value as UiLanguageSetting)
 		: "auto";
+}
+
+/**
+ * 「默认区间」：非法值兜底为 `week`（#118 / ADR-0037）。
+ *
+ * 与 `dateFields` 的载入策略刻意不同：口径集是**列表**，空数组本身是合法语义
+ * （＝不按日期筛），故载入原样保留；周期是**单选枚举**，没有"无效档"可表达，
+ * 兜底到默认值才不会让界面回显撒谎（下拉总得选中某项）。
+ */
+export function coerceRangePreset(value: unknown): RangePreset {
+	return isRangePreset(value) ? value : DEFAULT_SETTINGS.defaultRangePreset;
 }
 
 /** 周起始日：非布尔视为缺省（返回 null，由调用方决定是否回退默认）。 */

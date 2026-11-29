@@ -889,60 +889,169 @@ button.tah-add-model-btn {
 	box-shadow: none;
 }
 
-/* 快捷按钮 */
-.tah-quick-row {
+/* 区间卡片（#118 变体 E）：头 = 小标题 + 区间大字 + 周期下拉；第二行 = 口径标签 + 胶囊行 */
+.tah-range-card {
 	display: flex;
-	flex-wrap: wrap;
-	gap: 0.4rem;
+	flex-direction: column;
+	gap: 0.55rem;
 	margin-bottom: 0.75rem;
+	padding: 0.55rem 0.7rem;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	background: var(--background-secondary);
 }
 
-.tah-quick-btn {
-	padding: 0.3rem 0.7rem;
+.tah-range-card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.5rem;
+}
+
+.tah-range-card-title {
+	font-size: 0.72rem;
+	letter-spacing: 0.04em;
+	color: var(--text-faint);
+}
+
+/* 口径为空时标题改说法（「未按日期筛选」），区间大字随之隐藏 */
+.tah-range-value {
+	font-size: 0.95rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.tah-range-inactive {
+	color: var(--text-error);
+	font-size: 0.8rem;
+}
+
+/* 周期下拉：显式声明盖过主题控件外观（自绘箭头），见 CODING_STANDARDS「UI and CSS」 */
+select.tah-range-preset-select {
+	appearance: none;
+	-webkit-appearance: none;
+	height: auto;
+	margin-left: auto;
+	min-width: 6.5rem;
+	max-width: 10rem;
+	font: inherit;
+	font-size: 0.8rem;
+	padding: 0.2rem 1.5rem 0.2rem 0.5rem;
 	border-radius: 4px;
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+		linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+	background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%;
+	background-size: 5px 5px;
+	background-repeat: no-repeat;
+	color: var(--text-normal);
+	box-shadow: none;
 	cursor: pointer;
 }
 
-/* 自定义日期展开：轻提示；当前选中的区间来源：实心高亮 */
-button.tah-quick-btn-open {
-	box-shadow: inset 0 0 0 1px var(--interactive-accent);
-	color: var(--text-accent);
-	background: var(--background-modifier-hover);
+select.tah-range-preset-select:hover {
+	border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
 }
 
-button.tah-quick-btn-selected {
+select.tah-range-preset-select.tah-range-preset-select:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+.tah-range-fields {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+/* 标签独立一行小字：英文长句也不挤掉胶囊 */
+.tah-range-fields-label {
+	flex: 1 0 100%;
+	font-size: 0.75rem;
+	color: var(--text-muted);
+}
+
+.tah-range-chip-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+/* 口径胶囊：与状态筛选 chip 同语态（多选切换、胶囊形） */
+.tah-datefield-chip {
+	padding: 0.2rem 0.7rem;
+	border-radius: 999px;
+	font-size: 0.82rem;
+	cursor: pointer;
+}
+
+button.tah-datefield-chip {
+	appearance: none;
+	-webkit-appearance: none;
+	height: auto;
+	background: transparent;
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: none;
+	color: var(--text-muted);
+}
+
+button.tah-datefield-chip:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+button.tah-datefield-chip.tah-datefield-chip:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+button.tah-datefield-chip-selected {
 	background: var(--interactive-accent);
+	border-color: var(--interactive-accent);
 	color: var(--text-on-accent);
 	box-shadow: none;
 }
 
-button.tah-quick-btn-selected:hover {
+button.tah-datefield-chip-selected:hover {
 	background: var(--interactive-accent-hover);
 	color: var(--text-on-accent);
 }
 
-/* 清除范围是「重置当前区间」，不是选区间：文本按钮，与周期按钮分开 */
-button.tah-clear-range-btn {
+/* 「恢复默认口径」：文本按钮，禁用即不可点（当前集 = 默认集） */
+button.tah-range-reset-fields {
 	appearance: none;
 	-webkit-appearance: none;
 	height: auto;
-	margin: 0;
-	padding: 0.1rem 0.2rem;
+	margin: 0 0 0 auto;
+	padding: 0.1rem 0.3rem;
 	background: transparent;
 	border: none;
 	box-shadow: none;
 	color: var(--text-muted);
-	font-size: 0.85rem;
+	font-size: 0.8rem;
 	line-height: 1.2;
 	cursor: pointer;
 }
 
-button.tah-clear-range-btn:hover {
+button.tah-range-reset-fields:hover:not(:disabled) {
 	background: transparent;
-	border: none;
-	box-shadow: none;
 	color: var(--text-normal);
 	text-decoration: underline;
+}
+
+button.tah-range-reset-fields:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+button.tah-range-reset-fields:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
 }
 
 .tah-range-label {
@@ -1417,15 +1526,6 @@ button.tah-status-chip:disabled {
 	justify-content: space-between;
 	gap: 0.6rem;
 	margin-bottom: 0.4rem;
-}
-
-/* 时间页：范围信息一行，右侧留「清空选择」 */
-.tah-picker-range-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.6rem;
-	margin: 0.5rem 0 0.15rem;
 }
 
 .tah-search-input {

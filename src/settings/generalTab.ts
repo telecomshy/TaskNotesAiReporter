@@ -4,8 +4,12 @@
  */
 
 import { Setting } from "obsidian";
-import { DATE_FIELDS, DEFAULT_SETTINGS } from "../types";
-import { dateFieldLabelKey, type Translator } from "../i18n";
+import { DATE_FIELDS, DEFAULT_SETTINGS, RANGE_PRESETS } from "../types";
+import {
+	RANGE_PRESET_LABEL_KEYS,
+	dateFieldLabelKey,
+	type Translator,
+} from "../i18n";
 import type { AppSettings } from "./appSettings";
 import type { SettingsSnapshot } from "./owner";
 
@@ -53,6 +57,19 @@ export function renderGeneralTab(container: HTMLElement, ctx: GeneralTabContext)
 					})
 			);
 	}
+
+	// 「默认区间」（#118 / ADR-0037）：只提供四个周期，不提供「自定义」——绝对日期不宜当默认
+	new Setting(container)
+		.setName(t("settings.defaultRangeName"))
+		.setDesc(t("settings.defaultRangeDesc"))
+		.addDropdown((dropdown) => {
+			for (const preset of RANGE_PRESETS) {
+				dropdown.addOption(preset, t(RANGE_PRESET_LABEL_KEYS[preset]));
+			}
+			dropdown.setValue(ctx.settings.defaultRangePreset).onChange((value) => {
+				ctx.appSettings.setDefaultRangePreset(value);
+			});
+		});
 
 	new Setting(container)
 		.setName(t("settings.weekStartsMondayName"))

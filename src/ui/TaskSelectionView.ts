@@ -16,8 +16,11 @@ import {
 	createSelectionSession,
 	frame,
 	removeTask,
+	resetDateFields,
+	sameDateFieldSet,
 	setQuery,
 	switchTab,
+	toggleDateField,
 	toggleStatusClass,
 	type LeftEmptyReason,
 	type RangePick,
@@ -26,13 +29,25 @@ import {
 	type SelectionTab,
 } from "./selectionSession";
 import { getMonthRange, getQuarterRange, getWeekRange, getYearRange } from "../core/dates";
+import { dateFieldChipLabelKey, dateFieldLabelKey, RANGE_PRESET_CUSTOM_KEY, RANGE_PRESET_LABEL_KEYS, type UiLanguage, type Translator } from "../i18n";
 import type { StatusFilterClass } from "../core/status";
-import type { DateField, DateRange, StatusDefinition, TaskInfo } from "../types";
-import type { UiLanguage, Translator } from "../i18n";
+import {
+	DATE_FIELDS,
+	RANGE_PRESETS,
+	isRangePreset,
+	type DateField,
+	type DateRange,
+	type RangePreset,
+	type StatusDefinition,
+	type TaskInfo,
+} from "../types";
 
 export interface TaskSelectionViewOptions {
 	container: HTMLElement;
+	/** 默认口径集（已值域收口）：打开时预勾，也是「恢复默认口径」的目标。 */
 	dateFields: readonly DateField[];
+	/** 默认区间：打开时预选（按时间页区间恒有值）。 */
+	defaultRangePreset: RangePreset;
 	/** 状态目录（与报告生成同一来源，ADR-0021）：chips 判定与禁用的依据。 */
 	statuses: readonly StatusDefinition[];
 	weekStartsOnMonday: boolean;
@@ -69,21 +84,39 @@ export class TaskSelectionView {
 	private readonly mobileFilterBtn: HTMLButtonElement;
 	private readonly mobileJoinedBtn: HTMLButtonElement;
 
-	private rangeLabelEl: HTMLElement | null = null;
-	private calendarToggleBtn: HTMLButtonElement | null = null;
-	private clearRangeBtn: HTMLButtonElement | null = null;
-	private presetButtons: Array<{ el: HTMLButtonElement; range: DateRange }> = [];
+	/** 周期预设 → 区间：打开弹窗时一次算定，菜单与初值同源（跨周界也不漂移）。 */
+	private readonly presetRanges: Record<RangePreset, DateRange>;
+	/** 打开时的默认口径集（注入值的副本）：「恢复默认口径」的目标与初值都取这一份。 */
+	private readonly defaultDateFields: readonly DateField[];
+	/** 打开时的默认区间（来自设置的「默认区间」）。 */
+	private readonly initialRange: DateRange;
+
+	private rangeCardTitleEl: HTMLElement | null = null;
+	private rangeValueEl: HTMLElement | null = null;
+	private rangeInactiveEl: HTMLElement | null = null;
+	private rangePresetSelect: HTMLSelectElement | null = null;
+	private dateFieldChips: Array<{ el: HTMLButtonElement; field: DateField }> = [];
+	private resetFieldsBtn: HTMLButtonElement | null = null;
 	private parseLabelEl: HTMLElement | null = null;
 	private searchInput: HTMLInputElement | null = null;
 	private clearSearchBtn: HTMLButtonElement | null = null;
 	private calendar: CalendarWidget | null = null;
 	private calendarContainer: HTMLElement | null = null;
-	/** 自定义日期面板是否展开（视图交互状态，不进 session）。 */
-	private calendarOpen = false;
 	private mobilePane: MobilePane = "filter";
 
 	constructor(private readonly options: TaskSelectionViewOptions) {
 		const { container, t } = options;
+		// 打开时快照：口径与区间都只认构造那一刻的设置（弹窗打开期间设置变化不热更新）。
+		this.defaultDateFields = [...options.dateFields];
+		// 周期菜单与初值共用同一锚点：打开时算定，避免跨周 / 跨月时下拉与大字互相撒谎。
+		const anchor = new Date();
+		this.presetRanges = {
+			week: getWeekRange(anchor, options.weekStartsOnMonday),
+			month: getMonthRange(anchor),
+			quarter: getQuarterRange(anchor),
+			year: getYearRange(anchor),
+		};
+		this.initialRange = this.presetRanges[options.defaultRangePreset];
 		container.empty();
 		container.addClass("tah-selection-body");
 
@@ -187,9 +220,14 @@ export class TaskSelectionView {
 		this.setMobilePane("filter");
 	}
 
-	/** 注入任务快照并回到初始状态。 */
+	/** 注入任务快照并回到初始状态（口径与区间取自打开时的设置快照）。 */
 	setTasks(tasks: TaskInfo[]): void {
-		this.session = createSelectionSession(tasks, this.options.dateFields, this.options.statuses);
+		this.session = createSelectionSession({
+			tasks,
+			dateFields: this.defaultDateFields,
+			range: this.initialRange,
+			statuses: this.options.statuses,
+		});
 		// 首帧无上一帧可比，按「首次装配」全量渲染；落帧后首个用户转移才走差量分支（#117）。
 		this.renderFrame(frame(this.session), null);
 	}
@@ -249,8 +287,9 @@ export class TaskSelectionView {
 	// ===== 渲染 =====
 
 	/**
-	 * 唯一的重绘规则：切页签重建筛选区；时间页仅区间变化时更新区间控件；
-	 * 标题页仅查询变化时更新解析提示；状态 chips、动作区、未知提示条与两栏每帧刷新。
+	 * 唯一的重绘规则：切页签重建筛选区；时间页每帧回显区间卡片与口径胶囊
+	 * （属性级更新，控件对象不重建）；标题页仅查询变化时更新解析提示；
+	 * 状态 chips、动作区、未知提示条与两栏每帧刷新。
 	 * 日历的**重置**不在此处——那是交互来源的知识，现由 `calendarEffect` 承载、
 	 * 经 `applyRangePick` 一处执行（ADR-0023）。
 	 */
@@ -258,13 +297,8 @@ export class TaskSelectionView {
 		if (!prev || prev.filter.tab !== f.filter.tab) {
 			this.renderFilter(f);
 		} else if (f.filter.tab === "time") {
-			if (
-				!sameRange(prev.filter.range, f.filter.range) ||
-				prev.filter.rangeSource !== f.filter.rangeSource
-			) {
-				this.updateRangeButtons(f);
-				this.updateRangeLabel(f);
-			}
+			this.updateRangeCard(f);
+			this.updateDateFieldChips(f);
 		} else if (prev.filter.query !== f.filter.query) {
 			this.updateTitleMeta(f);
 		}
@@ -439,11 +473,12 @@ export class TaskSelectionView {
 		this.filterEl.empty();
 		this.calendar = null;
 		this.calendarContainer = null;
-		this.calendarOpen = false;
-		this.rangeLabelEl = null;
-		this.calendarToggleBtn = null;
-		this.clearRangeBtn = null;
-		this.presetButtons = [];
+		this.rangeCardTitleEl = null;
+		this.rangeValueEl = null;
+		this.rangeInactiveEl = null;
+		this.rangePresetSelect = null;
+		this.dateFieldChips = [];
+		this.resetFieldsBtn = null;
 		this.parseLabelEl = null;
 		this.searchInput = null;
 		this.clearSearchBtn = null;
@@ -452,66 +487,100 @@ export class TaskSelectionView {
 		else this.renderTitleFilter(f);
 	}
 
+	/**
+	 * 「按时间」页的区间卡片（#118 变体 E）：头 = 小标题 + 区间大字 + 周期下拉；
+	 * 第二行 = 口径标签（独立一行）+ 五个胶囊 + 「恢复默认口径」；日历在卡片下方。
+	 * 区间恒有值，没有「清除」；选「自定义」只把来源切到日历并保留当前区间。
+	 */
 	private renderTimeFilter(f: SelectionFrame): void {
 		const t = this.options.t;
 
-		const quickRow = this.filterEl.createDiv({ cls: "tah-quick-row" });
-		const quickButtons: Array<{ label: string; range: DateRange }> = [
-			{
-				label: t("taskSelection.quickThisWeek"),
-				range: getWeekRange(new Date(), this.options.weekStartsOnMonday),
-			},
-			{ label: t("taskSelection.quickThisMonth"), range: getMonthRange(new Date()) },
-			{ label: t("taskSelection.quickThisQuarter"), range: getQuarterRange(new Date()) },
-			{ label: t("taskSelection.quickThisYear"), range: getYearRange(new Date()) },
-		];
-		for (const btn of quickButtons) {
-			const el = quickRow.createEl("button", { text: btn.label, cls: "tah-quick-btn" });
-			this.presetButtons.push({ el, range: btn.range });
-			el.addEventListener("click", () =>
-				this.applyRangePick({ kind: "preset", range: btn.range })
-			);
+		const card = this.filterEl.createDiv({ cls: "tah-range-card" });
+
+		const head = card.createDiv({ cls: "tah-range-card-head" });
+		this.rangeCardTitleEl = head.createDiv({ cls: "tah-range-card-title" });
+		this.rangeValueEl = head.createDiv({ cls: "tah-range-value" });
+		this.rangeInactiveEl = head.createDiv({
+			cls: "tah-range-inactive tah-hidden",
+			text: t("taskSelection.rangeInactive"),
+		});
+
+		this.rangePresetSelect = head.createEl("select", {
+			cls: "tah-range-preset-select",
+			attr: { "aria-label": t("taskSelection.rangeCardTitle") },
+		});
+		for (const preset of RANGE_PRESETS) {
+			this.rangePresetSelect.createEl("option", {
+				text: t(RANGE_PRESET_LABEL_KEYS[preset]),
+				attr: { value: preset },
+			});
 		}
-
-		// 自定义日期与周期快捷同属「选区间」，放在同一行
-		this.calendarToggleBtn = quickRow.createEl("button", {
-			text: t("taskSelection.customRange"),
-			cls: "tah-quick-btn",
+		this.rangePresetSelect.createEl("option", {
+			text: t(RANGE_PRESET_CUSTOM_KEY),
+			attr: { value: "custom" },
 		});
-		this.calendarToggleBtn.setAttr("aria-controls", "tah-calendar-panel");
-		this.calendarToggleBtn.addEventListener("click", () => {
-			const open = !this.calendarOpen;
-			// 「只在开的方向」留在调用点：开关面板是控件的事，关的方向不碰 session；
-			// 开的方向清 / 留的处置由 calendarEffect 决定。
-			if (open) this.applyRangePick({ kind: "open-custom" });
-			this.setCalendarOpen(open);
+		this.rangePresetSelect.addEventListener("change", () => {
+			if (this.rangePresetSelect) this.choosePresetFromSelect(this.rangePresetSelect.value);
 		});
 
-		const rangeRow = this.filterEl.createDiv({ cls: "tah-picker-range-row" });
-		this.rangeLabelEl = rangeRow.createDiv({ cls: "tah-range-label" });
-		this.clearRangeBtn = rangeRow.createEl("button", {
-			text: t("taskSelection.clearRange"),
-			cls: "tah-clear-range-btn",
+		// 口径标签独立一行；规则说明放悬停提示，不占行内宽度。
+		const fields = card.createDiv({
+			cls: "tah-range-fields",
+			attr: { role: "group", "aria-label": t("taskSelection.rangeFieldsLabel") },
 		});
-		this.clearRangeBtn.addEventListener("click", () =>
-			this.applyRangePick({ kind: "clear" })
-		);
-		this.updateRangeLabel(f);
-		this.updateRangeButtons(f);
+		const label = fields.createSpan({
+			cls: "tah-range-fields-label",
+			text: t("taskSelection.rangeFieldsLabel"),
+		});
+		label.setAttr("title", t("taskSelection.rangeFieldsHint"));
+
+		const chipsRow = fields.createDiv({ cls: "tah-range-chip-row" });
+		this.dateFieldChips = DATE_FIELDS.map((field) => {
+			const el = chipsRow.createEl("button", {
+				text: t(dateFieldChipLabelKey(field)),
+				cls: "tah-datefield-chip",
+			});
+			// 短标签之外，原始字段名留在悬停提示里（英文长标签靠它兜底）。
+			el.setAttr("title", t(dateFieldLabelKey(field)));
+			el.addEventListener("click", () =>
+				this.update((session) => toggleDateField(session, field))
+			);
+			return { el, field };
+		});
+		this.resetFieldsBtn = chipsRow.createEl("button", {
+			text: t("taskSelection.resetDefaultFields"),
+			cls: "tah-range-reset-fields",
+		});
+		this.resetFieldsBtn.addEventListener("click", () => this.update(resetDateFields));
+
+		this.updateRangeCard(f);
+		this.updateDateFieldChips(f);
 
 		this.calendarContainer = this.filterEl.createDiv({ cls: "tah-calendar-container" });
 		this.calendarContainer.id = "tah-calendar-panel";
-		this.setCalendarOpen(false);
+		// 自定义来源 = 日历是当前控件：切页签回来也保持展开，否则下拉值不变、无法再打开。
+		this.setCalendarOpen(f.filter.rangeSource === "custom");
 		this.renderCalendar(f.filter.calendarSeed);
+	}
+
+	/** 周期下拉的转移入口：预设直接换区间；「自定义」把来源切到日历并展开面板。 */
+	private choosePresetFromSelect(value: string): void {
+		if (value === "custom") {
+			this.applyRangePick({ kind: "open-custom" });
+			return;
+		}
+		if (isRangePreset(value)) {
+			this.applyRangePick({ kind: "preset", range: this.presetRanges[value] });
+		}
 	}
 
 	/**
 	 * 所有区间动作的唯一入口（ADR-0023）：推进 session 后按 `calendarEffect` 处置日历。
 	 * 无操作转移不动日历（既有契约：`apply` 返回 null 即跳过）。
-	 * `complete` 是日历控件的交互完成态（两次点击选完区间才收起；单击可能还在选起点），
-	 * 只对 keep 有意义，不进 `RangePick`。
+	 * 自定义来源的日历保持展开：下拉是唯一入口，值不变时再选「自定义」不会触发 change；
+	 * 收起后本次弹窗内只能先切到周期预设再切回自定义才能重开，故不随「选完区间」收起。
 	 */
-	private applyRangePick(pick: RangePick, complete = false): void {
+	private applyRangePick(pick: RangePick): void {
 		if (!this.session) return;
 		const f = this.apply(chooseRange(this.session, pick));
 		if (!f) return;
@@ -520,56 +589,70 @@ export class TaskSelectionView {
 				this.renderCalendar(f.filter.calendarSeed);
 				this.setCalendarOpen(false);
 				break;
-			case "clear":
-				this.calendar?.clearRange();
+			case "open":
+				this.renderCalendar(f.filter.calendarSeed);
+				this.setCalendarOpen(true);
 				break;
 			case "keep":
-				if (complete) this.setCalendarOpen(false);
 				break;
 		}
 	}
 
-	/** 按区间来源高亮当前选中的快捷按钮；展开态由 setCalendarOpen 单独处理。 */
-	private updateRangeButtons(f: SelectionFrame): void {
-		const range = f.filter.range;
-		for (const { el, range: presetRange } of this.presetButtons) {
-			const selected = f.filter.rangeSource === "preset" && sameRange(range, presetRange);
-			el.toggleClass("tah-quick-btn-selected", selected);
-			el.setAttr("aria-pressed", String(selected));
-		}
-		const customSelected = f.filter.rangeSource === "custom";
-		this.calendarToggleBtn?.toggleClass("tah-quick-btn-selected", customSelected);
-		this.calendarToggleBtn?.setAttr("aria-pressed", String(customSelected));
-	}
-
-	/** 展开 / 收起自定义日期面板；快捷按钮始终可见。 */
+	/** 展开 / 收起自定义日期面板。 */
 	private setCalendarOpen(open: boolean): void {
-		this.calendarOpen = open;
 		this.calendarContainer?.toggleClass("tah-hidden", !open);
 		this.calendarContainer?.setAttr("aria-hidden", String(!open));
-		if (this.calendarToggleBtn) {
-			this.calendarToggleBtn.setText(
-				this.options.t(open ? "taskSelection.hideCalendar" : "taskSelection.customRange")
+	}
+
+	/**
+	 * 回显区间卡片头与周期下拉：口径为空时标题改为「未按日期筛选」、区间大字隐藏、
+	 * 红字提示出现（区间仍有一值，只是对所有任务都不再生效）。
+	 */
+	private updateRangeCard(f: SelectionFrame): void {
+		const t = this.options.t;
+		const noFilter = f.filter.dateFields.length === 0;
+		const range = f.filter.range;
+
+		this.rangeCardTitleEl?.setText(
+			noFilter ? t("taskSelection.rangeNoFilter") : t("taskSelection.rangeCardTitle")
+		);
+		if (this.rangeValueEl) {
+			this.rangeValueEl.setText(
+				range === null ? "" : t("taskSelection.rangeValue", { start: range.start, end: range.end })
 			);
-			this.calendarToggleBtn.toggleClass("tah-quick-btn-open", open);
-			this.calendarToggleBtn.setAttr("aria-expanded", String(open));
+			this.rangeValueEl.toggleClass("tah-hidden", noFilter);
+		}
+		this.rangeInactiveEl?.toggleClass("tah-hidden", !noFilter);
+
+		if (this.rangePresetSelect) {
+			// 来源决定回显：自定义一律显示「自定义」（即便区间恰与某预设等值）。
+			this.rangePresetSelect.value =
+				f.filter.rangeSource === "custom" ? "custom" : this.presetForRange(range) ?? "custom";
 		}
 	}
 
-	private updateRangeLabel(f: SelectionFrame): void {
-		if (!this.rangeLabelEl) return;
-		const range = f.filter.range;
-		this.clearRangeBtn?.toggleClass("tah-hidden", range === null);
-		if (range === null) {
-			this.rangeLabelEl.setText(this.options.t("taskSelection.noDate"));
-			return;
+	/** 回显口径胶囊的按下态与「恢复默认口径」的禁用态（当前集 = 默认集时禁用）。 */
+	private updateDateFieldChips(f: SelectionFrame): void {
+		const selected = f.filter.dateFields;
+		for (const chip of this.dateFieldChips) {
+			const on = selected.includes(chip.field);
+			chip.el.toggleClass("tah-datefield-chip-selected", on);
+			chip.el.setAttr("aria-pressed", String(on));
 		}
-		this.rangeLabelEl.setText(
-			this.options.t("taskSelection.currentFilter", {
-				start: range.start,
-				end: range.end,
-			})
-		);
+		if (this.resetFieldsBtn) {
+			const same = sameDateFieldSet(selected, this.defaultDateFields);
+			this.resetFieldsBtn.disabled = same;
+			this.resetFieldsBtn.toggleAttribute("aria-disabled", same);
+		}
+	}
+
+	/** 区间对应的周期预设；与任一当前预设都不等值时返回 null（回显落到「自定义」）。 */
+	private presetForRange(range: DateRange | null): RangePreset | null {
+		if (range === null) return null;
+		for (const preset of RANGE_PRESETS) {
+			if (sameRange(range, this.presetRanges[preset])) return preset;
+		}
+		return null;
 	}
 
 	private renderCalendar(initialRange: DateRange | null): void {
@@ -581,10 +664,10 @@ export class TaskSelectionView {
 			this.options.t,
 			this.options.lang,
 			initialRange,
-			(range, complete) => {
+			(range) => {
 				if (!range) return;
-				// 日历内点击走 keep：不重建、选完区间才收起——处置知识见 calendarEffect。
-				this.applyRangePick({ kind: "custom", range }, complete);
+				// 日历内点击走 keep：不重建——两次点击的起点由组件自己保留。
+				this.applyRangePick({ kind: "custom", range });
 			}
 		);
 		this.calendar.render();
@@ -642,8 +725,7 @@ export class TaskSelectionView {
 }
 
 /**
- * 两个区间是否等价（都 null 也算相同）；用于把会话区间映射回周期快捷按钮，
- * 以及重绘差量里「区间有没有变」的判断。
+ * 两个区间是否等价（都 null 也算相同）；用于把会话区间映射回周期下拉。
  */
 function sameRange(a: DateRange | null, b: DateRange | null): boolean {
 	if (a === null || b === null) return a === b;

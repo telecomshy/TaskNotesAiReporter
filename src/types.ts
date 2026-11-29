@@ -108,6 +108,20 @@ export interface DateRange {
 	end: string;
 }
 
+/**
+ * 「默认区间」的周期取值（#118，ADR-0037）：本周 / 本月 / 本季 / 本年。
+ * 设置页只提供这四个默认值；「自定义」不是默认（绝对日期不宜当默认）。
+ */
+export const RANGE_PRESETS = ["week", "month", "quarter", "year"] as const;
+
+/** 周期预设（「默认区间」与「按时间」页周期下拉的取值）。 */
+export type RangePreset = (typeof RANGE_PRESETS)[number];
+
+/** 是否为合法周期预设（载入兜底与变更拒绝共用）。 */
+export function isRangePreset(value: unknown): value is RangePreset {
+	return typeof value === "string" && (RANGE_PRESETS as readonly string[]).includes(value);
+}
+
 /** 报告模板 */
 export interface ReportTemplate {
 	id: string; // 唯一标识
@@ -439,8 +453,10 @@ export interface TaskNotesAIHelperSettings {
 	// 报告输出目录
 	reportFolder: string;
 	// 任务自动筛选的日期口径（可多选；空数组合法 = 自动筛选关闭）
-
+	// #118 / ADR-0037：语义为「默认口径」——打开「选择任务」时按它预勾，弹窗内可临时改。
 	dateFields: DateField[];
+	// 「默认区间」：打开「选择任务」时据此预选筛选区间（按时间页恒有值）
+	defaultRangePreset: RangePreset;
 	// 周起始日
 	weekStartsOnMonday: boolean;
 	// 报告语言（用于 prompt 指令）
@@ -462,6 +478,7 @@ export const DEFAULT_SETTINGS: TaskNotesAIHelperSettings = {
 	timeoutSeconds: 60,
 	reportFolder: "TaskNotes/Reports",
 	dateFields: ["completedDate", "dateModified", "dateCreated", "scheduled"],
+	defaultRangePreset: "week",
 	weekStartsOnMonday: true,
 	language: "English",
 	uiLanguage: "auto",

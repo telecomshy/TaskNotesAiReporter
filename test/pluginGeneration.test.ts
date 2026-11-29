@@ -87,6 +87,7 @@ function fakeSnapshot(over: Partial<SettingsSnapshot> = {}): SettingsSnapshot {
 		timeoutSeconds: 60,
 		reportFolder: "Reports/Factory",
 		dateFields: [],
+		defaultRangePreset: "week",
 		weekStartsOnMonday: true,
 		language: "中文",
 		uiLanguage: "zh",

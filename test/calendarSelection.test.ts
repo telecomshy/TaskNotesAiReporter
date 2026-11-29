@@ -99,12 +99,11 @@ test("转移不改动原值", () => {
 	assert.deepEqual(rangeOf(next), march);
 });
 
-test("calendarEffect：pick → 日历处置（preset→rebuild · custom→keep · open-custom→clear · clear→rebuild）", () => {
+test("calendarEffect：pick → 日历处置（preset→rebuild · custom→keep · open-custom→open）", () => {
 	const cases: Array<{ pick: RangePick; effect: CalendarEffect }> = [
 		{ pick: { kind: "preset", range: march }, effect: "rebuild" },
 		{ pick: { kind: "custom", range: march }, effect: "keep" },
-		{ pick: { kind: "open-custom" }, effect: "clear" },
-		{ pick: { kind: "clear" }, effect: "rebuild" },
+		{ pick: { kind: "open-custom" }, effect: "open" },
 	];
 	for (const { pick, effect } of cases) {
 		assert.equal(calendarEffect(pick), effect);

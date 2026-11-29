@@ -3,7 +3,7 @@
  * 纯逻辑，不依赖 Obsidian，可直接单元测试。
  */
 
-import type { DateField, ThinkingTestVerdict } from "../types";
+import type { DateField, RangePreset, ThinkingTestVerdict } from "../types";
 import type { ThinkingDisplayState } from "../core/thinking";
 import { en, type Strings } from "./en";
 import { zh } from "./zh";
@@ -80,6 +80,29 @@ export function dateFieldLabelKey(field: DateField): string {
 	const suffix = field.replace(/^date/, "");
 	return `settings.dateField${suffix.charAt(0).toUpperCase()}${suffix.slice(1)}`;
 }
+
+/**
+ * 「日期口径」胶囊短标签的文案键（#118）：`taskSelection.dateChip` + 字段名去 `date` 前缀后首字母大写。
+ * 与设置页的长标签分开：胶囊只放短词，原始字段名留在悬停提示里。
+ */
+export function dateFieldChipLabelKey(field: DateField): string {
+	const suffix = field.replace(/^date/, "");
+	return `taskSelection.dateChip${suffix.charAt(0).toUpperCase()}${suffix.slice(1)}`;
+}
+
+/**
+ * 周期预设的共享文案键（#118）：设置页「默认区间」与「选择任务」周期下拉同源。
+ * 值受 `TranslationKey` 约束：映射里拼错 = 编译失败；登记测试再兜一层双语存在性。
+ */
+export const RANGE_PRESET_LABEL_KEYS: Record<RangePreset, TranslationKey> = {
+	week: "rangePreset.week",
+	month: "rangePreset.month",
+	quarter: "rangePreset.quarter",
+	year: "rangePreset.year",
+};
+
+/** 周期下拉的「自定义」项文案键（不是默认区间的合法取值）。 */
+export const RANGE_PRESET_CUSTOM_KEY: TranslationKey = "rangePreset.custom";
 
 /**
  * 「显示矩阵」行状态 → 徽标 / 备注文案键（ADR-0005：纯模块只出数据，文案键归 UI）。

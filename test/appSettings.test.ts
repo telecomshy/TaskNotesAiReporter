@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
 	setReportFolder,
 	toggleDateField,
+	setDefaultRangePreset,
 	setWeekStartsOnMonday,
 	setReportLanguage,
 	setUiLanguage,
@@ -91,6 +92,25 @@ test("setWeekStartsOnMonday 写入布尔值", () => {
 	const s = state({ weekStartsOnMonday: true });
 	setWeekStartsOnMonday(s, false);
 	assert.equal(s.weekStartsOnMonday, false);
+});
+
+test("默认区间出厂为本周", () => {
+	assert.equal(DEFAULT_SETTINGS.defaultRangePreset, "week");
+});
+
+test("setDefaultRangePreset 接受枚举值，非法值无操作（变更侧只收枚举）", () => {
+	const s = state({ defaultRangePreset: "week" });
+	setDefaultRangePreset(s, "month");
+	assert.equal(s.defaultRangePreset, "month");
+	setDefaultRangePreset(s, "quarter");
+	assert.equal(s.defaultRangePreset, "quarter");
+	setDefaultRangePreset(s, "year");
+	assert.equal(s.defaultRangePreset, "year");
+
+	setDefaultRangePreset(s, "bogus");
+	assert.equal(s.defaultRangePreset, "year", "非法值不得改写");
+	setDefaultRangePreset(s, 42);
+	assert.equal(s.defaultRangePreset, "year");
 });
 
 test("setReportLanguage 去空白；纯空白回退默认", () => {
@@ -213,6 +233,21 @@ test("门面：落盘失败上报一次且不回滚——命令仍在内存生�
 	assert.equal(live.reportFolder, "X", "命令改写仍在内存生效（失败不回滚界面）");
 	assert.equal(reported.length, 1, "onSaveError 恰好被调一次");
 	assert.equal(reported[0], saveError, "上报携带原错误");
+});
+
+test("门面：设置默认区间落盘一次", () => {
+	const live = state({ defaultRangePreset: "week" });
+	let saves = 0;
+	const facade = createAppSettings({
+		owner: ownerOver(live, { onSave: () => saves++ }),
+		onSaveError: () => {},
+	});
+	facade.setDefaultRangePreset("quarter");
+	assert.equal(live.defaultRangePreset, "quarter");
+	assert.equal(saves, 1);
+	facade.setDefaultRangePreset("bogus");
+	assert.equal(live.defaultRangePreset, "quarter", "非法值无操作");
+	assert.equal(saves, 2, "门面与其他命令一致：一次 apply 落盘一次（无操作也照常落盘）");
 });
 
 test("门面：删除当前模板清空选择并落盘一次", () => {

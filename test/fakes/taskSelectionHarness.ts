@@ -8,13 +8,15 @@
 
 import { BUNDLES, createTranslator, type Translator } from "../../src/i18n";
 import { TaskSelectionView } from "../../src/ui/TaskSelectionView";
-import type { DateField, StatusDefinition, TaskInfo } from "../../src/types";
+import type { DateField, RangePreset, StatusDefinition, TaskInfo } from "../../src/types";
 import { FakeEl } from "./dom";
 
 export interface TaskSelectionHarnessOptions {
 	tasks: TaskInfo[];
-	/** 参与区间筛选的日期口径；必填——让用例自己声明口径，不替产品默认值做主。 */
+	/** 参与区间筛选的默认日期口径；必填——让用例自己声明口径，不替产品默认值做主。 */
 	dateFields: readonly DateField[];
+	/** 打开时的默认区间（来自设置）；缺省本周。 */
+	defaultRangePreset?: RangePreset;
 	/** 状态目录；缺省四档齐备（chip 可用）。传空数组＝目录缺失（chip 禁用）。 */
 	statuses?: readonly StatusDefinition[];
 	weekStartsOnMonday?: boolean;
@@ -44,6 +46,7 @@ export function renderTaskSelectionHarness(
 	const view = new TaskSelectionView({
 		container: root as unknown as HTMLElement,
 		dateFields: options.dateFields,
+		defaultRangePreset: options.defaultRangePreset ?? "week",
 		statuses: options.statuses ?? DEFAULT_STATUSES,
 		weekStartsOnMonday: options.weekStartsOnMonday ?? true,
 		t,

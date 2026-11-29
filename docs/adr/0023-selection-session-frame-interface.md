@@ -1,5 +1,9 @@
 # 「选择任务」session 收敛为 frame + 七个转移，不变式内化
 
+> **改订（2026-11-29，#118 / ADR-0037）**：转移面再增两个（`toggleDateField` / `resetDateFields`），
+> 并删除 `chooseRange` 的 `clear` 动作——按时间页区间恒有值，`no-range` 空态不可达。
+> `frame()` 形状不变，`filter` 块新增 `dateFields`。本记录的 frame + 具名转移模式与其余结论继续有效。
+
 > **改订（2026-11-27，#115）**：本条「仍无 DOM 测试」的后果已由 [ADR-0036](0036-task-selection-view-fake-el-adapter.md) 取代——
 > 视图侧新增第二个 adapter（真实 `TaskSelectionView` + FakeEl，真实日历）作特征测试；重绘决策仍留在 `render` 一处、
 > 不抽纯函数。本记录的 frame + 七转移与其余结论继续有效。

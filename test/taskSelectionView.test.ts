@@ -1,18 +1,23 @@
 /**
- * 「选择任务」视图的特征测试（#115）：真实 TaskSelectionView + FakeEl，经界面事件驱动。
+ * 「选择任务」视图的特征测试（#115 / #118）：真实 TaskSelectionView + FakeEl，经界面事件驱动。
  *
- * 只钉「视图自己决定的事」：重绘范围、日历生命周期、焦点恢复、移动端 pane、空态与提示回显。
- * 组合规则（计数口径 / 加入全部集合 / 三维筛选叠加 / rangeSource ⟺ range）归 selectionSession.test.ts。
+ * 只钉「视图自己决定的事」：重绘范围、日历生命周期、焦点恢复、移动端 pane、空态与提示回显，
+ * 以及 #118 的区间卡片 / 口径胶囊 / 复位按钮 / 周期下拉。组合规则（计数口径、加入全部集合、
+ * 三维筛选叠加、区间恒有值）归 selectionSession.test.ts。
  *
  * 时钟：每个用例在构造视图前钉到 2024-03-15 12:00 本地，结束重置——
- * 快捷周期与日历初始月都在构造 / 渲染时按 `new Date()` 现算。
+ * 周期的区间与日历初始月都在构造 / 渲染时按 `new Date()` 现算。
  */
 
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
-import type { DateField, TaskInfo } from "../src/types";
+import type { DateField, RangePreset, TaskInfo } from "../src/types";
 import { FakeEl } from "./fakes/dom";
-import { renderTaskSelectionHarness, type TaskSelectionHarness } from "./fakes/taskSelectionHarness";
+import {
+	renderTaskSelectionHarness,
+	type TaskSelectionHarness,
+	type TaskSelectionHarnessOptions,
+} from "./fakes/taskSelectionHarness";
 import { makeTask } from "./fakes/task";
 
 const FIXED_NOW = new Date(2024, 2, 15, 12, 0, 0).getTime();
@@ -35,8 +40,17 @@ function withFixedClock<T>(fn: () => T): T {
 	}
 }
 
-function harness(tasks: TaskInfo[] = marchTasks): TaskSelectionHarness {
-	return renderTaskSelectionHarness({ tasks, dateFields });
+/** 多数用例用「本月」作为默认区间：固定时钟下 3 月恰好命中 a / b。 */
+function harness(
+	tasks: TaskInfo[] = marchTasks,
+	over: Partial<TaskSelectionHarnessOptions> = {}
+): TaskSelectionHarness {
+	return renderTaskSelectionHarness({
+		tasks,
+		dateFields,
+		defaultRangePreset: "month",
+		...over,
+	});
 }
 
 // ===== DOM 读法（只用 FakeEl 支持的类选择器） =====
@@ -100,41 +114,52 @@ function chips(root: FakeEl): FakeEl[] {
 	return all(root, "tah-status-chip");
 }
 
+function dateChips(root: FakeEl): FakeEl[] {
+	return all(root, "tah-datefield-chip");
+}
+
+function dateChip(root: FakeEl, label: string): FakeEl {
+	const found = dateChips(root).find((el) => el.text === label);
+	assert.ok(found, `未找到口径胶囊「${label}」`);
+	return found;
+}
+
 function mobileButtons(root: FakeEl): FakeEl[] {
 	return one(root, "tah-selection-mobile-tabs").children;
 }
 
-function quickButton(root: FakeEl, label: string): FakeEl {
-	const found = all(root, "tah-quick-btn").find((el) => el.text === label);
-	assert.ok(found, `未找到快捷按钮「${label}」`);
-	return found;
+function rangeSelect(root: FakeEl): FakeEl {
+	return one(root, "tah-range-preset-select");
 }
 
-function calendarToggle(root: FakeEl): FakeEl {
-	const found = all(root, "tah-quick-btn").find(
-		(el) => el.getAttribute("aria-controls") === "tah-calendar-panel"
-	);
-	assert.ok(found, "未找到「自定义日期」按钮");
-	return found;
+function selectPreset(root: FakeEl, value: RangePreset | "custom"): void {
+	const select = rangeSelect(root);
+	select.value = value;
+	select.fire("change");
 }
 
-function filterBlock(root: FakeEl): FakeEl {
-	return one(root, "tah-picker-filter");
+function rangeCard(root: FakeEl): FakeEl {
+	return one(root, "tah-range-card");
 }
 
-function rangeRow(root: FakeEl): FakeEl {
-	return one(root, "tah-picker-range-row");
+function rangeCardTitle(root: FakeEl): string {
+	return one(root, "tah-range-card-title").text;
 }
 
-function rangeLabel(root: FakeEl): string {
-	const row = rangeRow(root);
-	const label = row.children.find((el) => el.classes.has("tah-range-label"));
-	assert.ok(label, "未找到筛选区间文字");
-	return label.text;
+function rangeValueEl(root: FakeEl): FakeEl {
+	return one(root, "tah-range-value");
 }
 
-function clearRangeButton(root: FakeEl): FakeEl {
-	return one(rangeRow(root), "tah-clear-range-btn");
+function rangeValue(root: FakeEl): string {
+	return rangeValueEl(root).text;
+}
+
+function inactiveHint(root: FakeEl): FakeEl {
+	return one(root, "tah-range-inactive");
+}
+
+function resetButton(root: FakeEl): FakeEl {
+	return one(root, "tah-range-reset-fields");
 }
 
 function actions(root: FakeEl): FakeEl {
@@ -192,7 +217,7 @@ function pressKey(el: FakeEl, key: string): void {
 
 // ===== (a) 初值与移动端 pane =====
 
-test("初值：时间页、无区间空态、日历收起、四档 chip 未按下、移动端停在筛选栏", () =>
+test("初值：时间页、默认区间与口径、口径胶囊按下态、恢复默认禁用、移动端停在筛选栏", () =>
 	withFixedClock(() => {
 		const h = harness();
 		const root = h.root;
@@ -215,24 +240,101 @@ test("初值：时间页、无区间空态、日历收起、四档 chip 未按�
 		assert.ok(!pane(root, "left").hasClass("tah-selection-pane-hidden"));
 		assert.ok(pane(root, "right").hasClass("tah-selection-pane-hidden"));
 
-		assert.equal(emptyText(root, "left"), h.t("taskSelection.emptyPickRange"));
+		// 区间卡片：默认区间来自设置（本月），口径来自设置（due）
+		assert.equal(rangeCardTitle(root), h.t("taskSelection.rangeCardTitle"));
+		assert.equal(rangeValue(root), h.t("taskSelection.rangeValue", { start: "2024-03-01", end: "2024-03-31" }));
+		assert.equal(rangeSelect(root).value, "month");
+		assert.ok(rangeValueEl(root).hasClass("tah-hidden") === false);
+		assert.ok(inactiveHint(root).hasClass("tah-hidden"));
+
+		const fieldChips = dateChips(root);
+		assert.equal(fieldChips.length, 5);
+		for (const chip of fieldChips) {
+			const on = chip.text === h.t("taskSelection.dateChipDue");
+			assert.equal(chip.getAttribute("aria-pressed"), String(on));
+			assert.equal(chip.hasClass("tah-datefield-chip-selected"), on);
+		}
+		assert.equal(resetButton(root).disabled, true);
+		assert.equal(resetButton(root).text, h.t("taskSelection.resetDefaultFields"));
+
+		assert.deepEqual(actionRows(root, "left").map(rowTitle), ["Alpha", "Beta"]);
 		assert.equal(emptyText(root, "right"), h.t("report.empty"));
-		assert.equal(rangeLabel(root), h.t("taskSelection.noDate"));
-		assert.ok(clearRangeButton(root).hasClass("tah-hidden"));
 
 		assert.equal(calendarHidden(root), true);
-		assert.equal(calendarToggle(root).getAttribute("aria-expanded"), "false");
-		assert.equal(calendarToggle(root).text, h.t("taskSelection.customRange"));
-
-		assert.equal(resultCount(root), h.t("taskSelection.resultCount", { total: 0, addable: 0 }));
-		assert.equal(addAllButton(root).disabled, true);
+		assert.equal(resultCount(root), h.t("taskSelection.resultCount", { total: 2, addable: 2 }));
+		assert.equal(addAllButton(root).disabled, false);
 		assert.equal(rightTitle(root), h.t("report.joinedTasks", { count: 0 }));
 		assert.equal(clearJoinedButton(root).disabled, true);
 	}));
 
+test("关闭再打开：口径与区间回到设置默认（本次改动不残留）", () =>
+	withFixedClock(() => {
+		const first = harness();
+		click(dateChip(first.root, first.t("taskSelection.dateChipModified")));
+		selectPreset(first.root, "year");
+		assert.equal(rangeSelect(first.root).value, "year");
+
+		const second = harness();
+		assert.equal(rangeSelect(second.root).value, "month");
+		assert.equal(
+			rangeValue(second.root),
+			second.t("taskSelection.rangeValue", { start: "2024-03-01", end: "2024-03-31" })
+		);
+		assert.equal(
+			dateChip(second.root, second.t("taskSelection.dateChipDue")).getAttribute("aria-pressed"),
+			"true"
+		);
+		assert.equal(
+			dateChip(second.root, second.t("taskSelection.dateChipModified")).getAttribute("aria-pressed"),
+			"false"
+		);
+		assert.equal(resetButton(second.root).disabled, true);
+	}));
+
+test("打开时快照：调用方后续改动数组不影响本次默认口径", () =>
+	withFixedClock(() => {
+		const fields: DateField[] = ["due"];
+		const h = renderTaskSelectionHarness({
+			tasks: marchTasks,
+			dateFields: fields,
+			defaultRangePreset: "month",
+		});
+		// 模拟设置在弹窗打开期间被改：视图只认打开时的副本
+		fields.push("dateModified");
+
+		assert.equal(
+			dateChip(h.root, h.t("taskSelection.dateChipModified")).getAttribute("aria-pressed"),
+			"false"
+		);
+		click(dateChip(h.root, h.t("taskSelection.dateChipDue")));
+		click(resetButton(h.root));
+		assert.equal(
+			dateChip(h.root, h.t("taskSelection.dateChipDue")).getAttribute("aria-pressed"),
+			"true"
+		);
+		assert.equal(
+			dateChip(h.root, h.t("taskSelection.dateChipModified")).getAttribute("aria-pressed"),
+			"false"
+		);
+		assert.equal(resetButton(h.root).disabled, true);
+	}));
+
+test("默认区间为本周：打开即落在本周，列表按该区间过滤", () =>
+	withFixedClock(() => {
+		const h = harness(marchTasks, { defaultRangePreset: "week" });
+		assert.equal(rangeSelect(h.root).value, "week");
+		assert.equal(
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-11", end: "2024-03-17" })
+		);
+		// a / b 在 3 月上旬、c 在 4 月：本周一条都不命中
+		assert.equal(actionRows(h.root, "left").length, 0);
+		assert.equal(emptyText(h.root, "left"), h.t("taskSelection.emptyNoTasks"));
+	}));
+
 test("状态目录为空：四档 chip 禁用但不隐藏", () =>
 	withFixedClock(() => {
-		const h = renderTaskSelectionHarness({ tasks: marchTasks, dateFields, statuses: [] });
+		const h = harness(marchTasks, { statuses: [] });
 		const statusChips = chips(h.root);
 		assert.equal(statusChips.length, 4);
 		for (const chip of statusChips) {
@@ -256,34 +358,124 @@ test("移动端页签：切到「已选」只换 pane 显隐与按下态", () =>
 		assert.ok(pane(h.root, "right").hasClass("tah-selection-pane-hidden"));
 	}));
 
-// ===== (b) 七个转移经界面 =====
+// ===== (b) 转移经界面 =====
 
-test("快捷周期：按下态、区间文字、左栏结果与计数一起回显", () =>
+test("周期下拉：切本月 / 本季 / 本年，区间大字、下拉回显与列表同步", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
-
+		selectPreset(h.root, "quarter");
+		assert.equal(rangeSelect(h.root).value, "quarter");
 		assert.equal(
-			rangeLabel(h.root),
-			h.t("taskSelection.currentFilter", { start: "2024-03-01", end: "2024-03-31" })
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-01-01", end: "2024-03-31" })
 		);
-		const pressedMonth = quickButton(h.root, h.t("taskSelection.quickThisMonth"));
-		assert.equal(pressedMonth.getAttribute("aria-pressed"), "true");
-		assert.ok(pressedMonth.hasClass("tah-quick-btn-selected"));
-		assert.ok(!clearRangeButton(h.root).hasClass("tah-hidden"));
-
 		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Alpha", "Beta"]);
-		assert.equal(resultCount(h.root), h.t("taskSelection.resultCount", { total: 2, addable: 2 }));
-		assert.equal(addAllButton(h.root).text, h.t("taskSelection.addAll", { count: 2 }));
-		assert.equal(addAllButton(h.root).disabled, false);
 
-		assert.equal(calendarHidden(h.root), true);
+		selectPreset(h.root, "year");
+		assert.equal(rangeSelect(h.root).value, "year");
+		assert.equal(
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-01-01", end: "2024-12-31" })
+		);
+		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Alpha", "Beta", "Gamma"]);
+		assert.equal(resultCount(h.root), h.t("taskSelection.resultCount", { total: 3, addable: 3 }));
+
+		selectPreset(h.root, "week");
+		assert.equal(
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-11", end: "2024-03-17" })
+		);
+		assert.equal(actionRows(h.root, "left").length, 0);
+	}));
+
+test("口径胶囊：点掉「到期」→ 全关时列出全部任务并显示「未按日期筛选」", () =>
+	withFixedClock(() => {
+		const h = harness([
+			...marchTasks,
+			makeTask({ id: "x", title: "No dates" }),
+			makeTask({ id: "z", title: "Archived", archived: true }),
+		]);
+		click(dateChip(h.root, h.t("taskSelection.dateChipDue")));
+
+		assert.deepEqual(
+			dateChips(h.root).map((chip) => chip.getAttribute("aria-pressed")),
+			["false", "false", "false", "false", "false"]
+		);
+		assert.equal(resetButton(h.root).disabled, false);
+		assert.equal(rangeCardTitle(h.root), h.t("taskSelection.rangeNoFilter"));
+		assert.ok(rangeValueEl(h.root).hasClass("tah-hidden"));
+		assert.ok(!inactiveHint(h.root).hasClass("tah-hidden"));
+		assert.equal(inactiveHint(h.root).text, h.t("taskSelection.rangeInactive"));
+
+		// 口径全关 = 不按日期筛：列出全部非归档任务（含无日期者）
+		assert.deepEqual(
+			actionRows(h.root, "left").map(rowTitle),
+			["Alpha", "Beta", "Gamma", "No dates"]
+		);
+		assert.equal(resultCount(h.root), h.t("taskSelection.resultCount", { total: 4, addable: 4 }));
+	}));
+
+test("口径胶囊：切到「修改」即时收窄列表；恢复默认口径复位胶囊且不动区间", () =>
+	withFixedClock(() => {
+		const modified = makeTask({
+			id: "m",
+			title: "Modified",
+			dateModified: "2024-03-12",
+		});
+		const h = harness([...marchTasks, modified]);
+
+		click(dateChip(h.root, h.t("taskSelection.dateChipModified")));
+		click(dateChip(h.root, h.t("taskSelection.dateChipDue")));
+		assert.deepEqual(
+			actionRows(h.root, "left").map(rowTitle),
+			["Modified"]
+		);
+		assert.equal(
+			dateChip(h.root, h.t("taskSelection.dateChipModified")).getAttribute("aria-pressed"),
+			"true"
+		);
+		assert.equal(
+			dateChip(h.root, h.t("taskSelection.dateChipDue")).getAttribute("aria-pressed"),
+			"false"
+		);
+		assert.equal(resetButton(h.root).disabled, false);
+
+		// 恢复默认只复位口径：区间仍是本月
+		click(resetButton(h.root));
+		assert.equal(rangeSelect(h.root).value, "month");
+		assert.equal(
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-01", end: "2024-03-31" })
+		);
+		assert.equal(
+			dateChip(h.root, h.t("taskSelection.dateChipDue")).getAttribute("aria-pressed"),
+			"true"
+		);
+		assert.equal(
+			dateChip(h.root, h.t("taskSelection.dateChipModified")).getAttribute("aria-pressed"),
+			"false"
+		);
+		assert.equal(resetButton(h.root).disabled, true);
+		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Alpha", "Beta"]);
+	}));
+
+test("改区间不顺手复位口径", () =>
+	withFixedClock(() => {
+		const h = harness();
+		click(dateChip(h.root, h.t("taskSelection.dateChipScheduled")));
+		const scheduledBefore = dateChip(h.root, h.t("taskSelection.dateChipScheduled"));
+		selectPreset(h.root, "quarter");
+		assert.strictEqual(
+			dateChip(h.root, h.t("taskSelection.dateChipScheduled")),
+			scheduledBefore,
+			"口径胶囊不因区间变化而重建"
+		);
+		assert.equal(scheduledBefore.getAttribute("aria-pressed"), "true");
 	}));
 
 test("加入 / 加入全部 / 移除 / 清空：标记、两栏与计数同步", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
 
 		click(actionRows(h.root, "left")[0]);
 		assert.deepEqual(joinedRows(h.root, "left").map(rowTitle), ["Alpha"]);
@@ -319,13 +511,15 @@ test("加入 / 加入全部 / 移除 / 清空：标记、两栏与计数同步",
 		assert.deepEqual(h.joinedIds(), []);
 	}));
 
-test("标题页：查询回显解析与清空按钮，切回时间页恢复区间", () =>
+test("标题页：区间卡片消失（标题搜索用不上日期），切回时间页恢复区间", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
+		selectPreset(h.root, "quarter");
 		click(tabs(h.root)[1]);
 
-		assert.equal(all(h.root, "tah-quick-row").length, 0);
+		assert.equal(all(h.root, "tah-range-card").length, 0);
+		assert.equal(all(h.root, "tah-range-preset-select").length, 0);
+		assert.equal(all(h.root, "tah-datefield-chip").length, 0);
 		const input = first(h.root, "tah-search-input");
 		assert.equal(input.value, "");
 		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Alpha", "Beta", "Gamma"]);
@@ -344,12 +538,12 @@ test("标题页：查询回显解析与清空按钮，切回时间页恢复区�
 		assert.equal(input.value, "");
 		assert.equal(actionRows(h.root, "left").length, 3);
 		assert.ok(one(h.root, "tah-parse-label").hasClass("tah-hidden"));
-		assert.ok(one(h.root, "tah-search-clear").hasClass("tah-hidden"));
 
 		click(tabs(h.root)[0]);
+		assert.equal(rangeSelect(h.root).value, "quarter");
 		assert.equal(
-			rangeLabel(h.root),
-			h.t("taskSelection.currentFilter", { start: "2024-03-01", end: "2024-03-31" })
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-01-01", end: "2024-03-31" })
 		);
 		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Alpha", "Beta"]);
 	}));
@@ -359,64 +553,42 @@ test("标题页：查询回显解析与清空按钮，切回时间页恢复区�
 test("setTasks 后首个转移不重建筛选区（日历按 calendarEffect 重建）", () =>
 	withFixedClock(() => {
 		const h = harness();
-		const weekBefore = quickButton(h.root, h.t("taskSelection.quickThisWeek"));
-		const toggleBefore = calendarToggle(h.root);
+		const selectBefore = rangeSelect(h.root);
+		const cardBefore = rangeCard(h.root);
 		const containerBefore = calendarContainer(h.root);
 		const gridBefore = calendarGrid(h.root);
 
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
+		selectPreset(h.root, "quarter");
 
 		// 首帧在 setTasks 时已落帧，首个转移按差量重绘：筛选区控件对象身份不变。
-		assert.strictEqual(quickButton(h.root, h.t("taskSelection.quickThisWeek")), weekBefore);
-		assert.strictEqual(calendarToggle(h.root), toggleBefore);
+		assert.strictEqual(rangeSelect(h.root), selectBefore);
+		assert.strictEqual(rangeCard(h.root), cardBefore);
 		assert.strictEqual(calendarContainer(h.root), containerBefore);
 		// 日历仍按 calendarEffect 的 rebuild 处置重建一次（ADR-0023），并非 renderFilter 重跑。
 		assert.notStrictEqual(calendarGrid(h.root), gridBefore);
 		assert.equal(
-			rangeLabel(h.root),
-			h.t("taskSelection.currentFilter", { start: "2024-03-01", end: "2024-03-31" })
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-01-01", end: "2024-03-31" })
 		);
 	}));
 
-test("后续区间变化只刷新区间控件，不重建筛选区", () =>
+test("切页签重建区间卡片，区间与按下态随会话恢复", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
-
-		const week = quickButton(h.root, h.t("taskSelection.quickThisWeek"));
-		click(week);
-		assert.strictEqual(quickButton(h.root, h.t("taskSelection.quickThisWeek")), week);
-		assert.equal(
-			rangeLabel(h.root),
-			h.t("taskSelection.currentFilter", { start: "2024-03-11", end: "2024-03-17" })
-		);
-		assert.equal(week.getAttribute("aria-pressed"), "true");
-		assert.equal(
-			quickButton(h.root, h.t("taskSelection.quickThisMonth")).getAttribute("aria-pressed"),
-			"false"
-		);
-	}));
-
-test("切页签重建筛选区，区间与按下态随会话恢复", () =>
-	withFixedClock(() => {
-		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
-		const weekBefore = quickButton(h.root, h.t("taskSelection.quickThisWeek"));
+		selectPreset(h.root, "quarter");
+		const selectBefore = rangeSelect(h.root);
 
 		click(tabs(h.root)[1]);
-		assert.equal(all(h.root, "tah-quick-row").length, 0);
+		assert.equal(all(h.root, "tah-range-card").length, 0);
 		assert.equal(first(h.root, "tah-search-input").value, "");
 
 		click(tabs(h.root)[0]);
-		assert.notStrictEqual(quickButton(h.root, h.t("taskSelection.quickThisWeek")), weekBefore);
+		assert.notStrictEqual(rangeSelect(h.root), selectBefore);
 		assert.equal(
-			rangeLabel(h.root),
-			h.t("taskSelection.currentFilter", { start: "2024-03-01", end: "2024-03-31" })
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-01-01", end: "2024-03-31" })
 		);
-		assert.equal(
-			quickButton(h.root, h.t("taskSelection.quickThisMonth")).getAttribute("aria-pressed"),
-			"true"
-		);
+		assert.equal(rangeSelect(h.root).value, "quarter");
 		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Alpha", "Beta"]);
 	}));
 
@@ -466,7 +638,6 @@ test("状态 chips 不重建，两栏行与列表内容每帧重建", () =>
 test("键盘加入后焦点交给下一条可操作行", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
 		pressKey(actionRows(h.root, "left")[0], "Enter");
 
 		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Beta"]);
@@ -477,7 +648,6 @@ test("键盘加入后焦点交给下一条可操作行", () =>
 test("空格键与回车键走同一焦点路径", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
 		pressKey(actionRows(h.root, "left")[0], " ");
 
 		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Beta"]);
@@ -487,7 +657,6 @@ test("空格键与回车键走同一焦点路径", () =>
 test("鼠标点击加入不抢焦点", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
 		click(actionRows(h.root, "left")[0]);
 
 		assert.ok(actionRows(h.root, "left").every((row) => !row.focused));
@@ -505,87 +674,91 @@ test("焦点下标越界时钳到最后一条可操作行", () =>
 		assert.equal(actionRows(h.root, "left")[1].focused, true);
 	}));
 
-// ===== (e) 日历生命周期 =====
+// ===== (e) 日历生命周期与自定义区间 =====
 
-test("快捷周期：日历收起并重建", () =>
+test("选「自定义」：保留当前区间作为日历初值，面板展开，下拉显示「自定义」", () =>
 	withFixedClock(() => {
 		const h = harness();
-		const before = calendarGrid(h.root);
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
+		const gridBefore = calendarGrid(h.root);
+		selectPreset(h.root, "custom");
 
-		assert.equal(calendarHidden(h.root), true);
-		assert.equal(calendarToggle(h.root).getAttribute("aria-expanded"), "false");
-		assert.notStrictEqual(calendarGrid(h.root), before);
+		assert.equal(calendarHidden(h.root), false);
+		assert.notStrictEqual(calendarGrid(h.root), gridBefore, "日历按当前区间重建");
+		assert.equal(rangeSelect(h.root).value, "custom");
+		assert.equal(
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-01", end: "2024-03-31" })
+		);
+		// 当前区间即 3 月：日历上整月都被选中
+		assert.ok(selectedCells(h.root).length > 0);
+		assert.deepEqual(actionRows(h.root, "left").map(rowTitle), ["Alpha", "Beta"]);
 	}));
 
-test("清空区间：日历收起并重建，区间文字归零", () =>
+test("日历内单击保持展开，自定义来源被回显", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
-		const before = calendarGrid(h.root);
-		click(clearRangeButton(h.root));
-
-		assert.equal(rangeLabel(h.root), h.t("taskSelection.noDate"));
-		assert.ok(clearRangeButton(h.root).hasClass("tah-hidden"));
-		assert.equal(calendarHidden(h.root), true);
-		assert.notStrictEqual(calendarGrid(h.root), before);
-	}));
-
-test("快捷区间上点「自定义」：日历选择被清，面板仍展开", () =>
-	withFixedClock(() => {
-		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
-		const weekBefore = quickButton(h.root, h.t("taskSelection.quickThisWeek"));
-		click(calendarToggle(h.root));
-
-		// 来源由 preset 归零：只刷新区间控件，不重建筛选区。
-		assert.strictEqual(quickButton(h.root, h.t("taskSelection.quickThisWeek")), weekBefore);
-		assert.equal(calendarToggle(h.root).getAttribute("aria-expanded"), "true");
-		assert.ok(!calendarContainer(h.root).hasClass("tah-hidden"));
-		assert.equal(calendarToggle(h.root).text, h.t("taskSelection.hideCalendar"));
-		assert.equal(calendarToggle(h.root).getAttribute("aria-pressed"), "false");
-		assert.equal(selectedCells(h.root).length, 0);
-		assert.equal(rangeLabel(h.root), h.t("taskSelection.noDate"));
-		assert.ok(clearRangeButton(h.root).hasClass("tah-hidden"));
-	}));
-
-test("日历内单击保持展开，自定义来源被高亮", () =>
-	withFixedClock(() => {
-		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
-		click(calendarToggle(h.root));
-		const weekBefore = quickButton(h.root, h.t("taskSelection.quickThisWeek"));
+		selectPreset(h.root, "custom");
 		click(dayCell(h.root, "5"));
 
-		// 来源变成 custom：同样只刷新区间控件。
-		assert.strictEqual(quickButton(h.root, h.t("taskSelection.quickThisWeek")), weekBefore);
 		assert.equal(calendarHidden(h.root), false);
-		assert.equal(calendarToggle(h.root).getAttribute("aria-expanded"), "true");
-		assert.equal(calendarToggle(h.root).getAttribute("aria-pressed"), "true");
+		assert.equal(rangeSelect(h.root).value, "custom");
 		assert.equal(selectedCells(h.root).length, 1);
 		assert.equal(
-			rangeLabel(h.root),
-			h.t("taskSelection.currentFilter", { start: "2024-03-05", end: "2024-03-05" })
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-05", end: "2024-03-05" })
 		);
 	}));
 
-test("两次点击选完区间：收起面板并回显区间", () =>
+test("两次点击选完区间：回显区间且日历保持展开（自定义来源没有别的开启入口）", () =>
 	withFixedClock(() => {
 		const h = harness();
-		click(quickButton(h.root, h.t("taskSelection.quickThisMonth")));
-		click(calendarToggle(h.root));
+		selectPreset(h.root, "custom");
 		click(dayCell(h.root, "5"));
 		click(dayCell(h.root, "10"));
 
-		assert.equal(calendarHidden(h.root), true);
-		assert.equal(calendarToggle(h.root).getAttribute("aria-expanded"), "false");
+		assert.equal(calendarHidden(h.root), false);
+		assert.equal(rangeSelect(h.root).value, "custom");
 		assert.equal(
-			rangeLabel(h.root),
-			h.t("taskSelection.currentFilter", { start: "2024-03-05", end: "2024-03-10" })
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-05", end: "2024-03-10" })
 		);
 		assert.equal(
 			resultCount(h.root),
 			h.t("taskSelection.resultCount", { total: 2, addable: 2 })
+		);
+	}));
+
+test("切到标题页再回来：自定义来源的日历仍展开", () =>
+	withFixedClock(() => {
+		const h = harness();
+		selectPreset(h.root, "custom");
+		click(dayCell(h.root, "5"));
+
+		click(tabs(h.root)[1]);
+		assert.equal(all(h.root, "tah-range-card").length, 0);
+
+		click(tabs(h.root)[0]);
+		assert.equal(rangeSelect(h.root).value, "custom");
+		assert.equal(calendarHidden(h.root), false);
+		assert.equal(
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-05", end: "2024-03-05" })
+		);
+	}));
+
+test("从自定义选回周期预设：面板收起、下拉回显预设", () =>
+	withFixedClock(() => {
+		const h = harness();
+		selectPreset(h.root, "custom");
+		click(dayCell(h.root, "5"));
+		assert.equal(calendarHidden(h.root), false);
+
+		selectPreset(h.root, "week");
+		assert.equal(calendarHidden(h.root), true);
+		assert.equal(rangeSelect(h.root).value, "week");
+		assert.equal(
+			rangeValue(h.root),
+			h.t("taskSelection.rangeValue", { start: "2024-03-11", end: "2024-03-17" })
 		);
 	}));
 
@@ -605,13 +778,10 @@ test("标题页无命中：空态说「没有任务」而不是「未选区间�
 
 test("状态筛选：chip 按下态与「另有 N 条状态未知」提示一起回显", () =>
 	withFixedClock(() => {
-		const h = renderTaskSelectionHarness({
-			tasks: [
-				...marchTasks,
-				makeTask({ id: "d", title: "Delta", status: "mystery" }),
-			],
-			dateFields,
-		});
+		const h = harness([
+			...marchTasks,
+			makeTask({ id: "d", title: "Delta", status: "mystery", due: "2024-03-01" }),
+		]);
 		click(tabs(h.root)[1]);
 		assert.equal(actionRows(h.root, "left").length, 4);
 
@@ -631,5 +801,3 @@ test("状态筛选：chip 按下态与「另有 N 条状态未知」提示一起
 		assert.equal(actionRows(h.root, "left").length, 4);
 		assert.ok(unknownHint(h.root).hasClass("tah-hidden"));
 	}));
-
-

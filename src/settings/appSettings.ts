@@ -8,7 +8,13 @@
  * 不会出现「载入接受、变更拒绝」或反之的漂移。
  */
 
-import type { DateField, ReportTemplate, TaskNotesAIHelperSettings } from "../types";
+import {
+	isRangePreset,
+	type DateField,
+	type RangePreset,
+	type ReportTemplate,
+	type TaskNotesAIHelperSettings,
+} from "../types";
 
 import type { UiLanguageSetting } from "../i18n";
 import type { SettingsOwner } from "./owner";
@@ -37,6 +43,7 @@ export interface GenerationParams {
 export interface AppState {
 	reportFolder: string;
 	dateFields: DateField[];
+	defaultRangePreset: RangePreset;
 	weekStartsOnMonday: boolean;
 	language: string;
 	uiLanguage: UiLanguageSetting;
@@ -75,6 +82,16 @@ export function toggleDateField(state: AppState, field: DateField, on: boolean):
 /** 设置周起始日是否为周一。 */
 export function setWeekStartsOnMonday(state: AppState, value: boolean): AppState {
 	state.weekStartsOnMonday = value;
+	return state;
+}
+
+/**
+ * 设置「默认区间」（#118 / ADR-0037）。
+ * 变更侧只接受枚举值；非法值无操作（载入侧另有 `week` 兜底，见 `./values`）。
+ */
+export function setDefaultRangePreset(state: AppState, value: unknown): AppState {
+	if (!isRangePreset(value)) return state;
+	state.defaultRangePreset = value;
 	return state;
 }
 
@@ -140,6 +157,7 @@ export function setSelectedTemplateId(state: AppState, id: string): AppState {
 export interface AppSettings {
 	setReportFolder(folder: string): void;
 	toggleDateField(field: DateField, on: boolean): void;
+	setDefaultRangePreset(value: unknown): void;
 	setWeekStartsOnMonday(value: boolean): void;
 	setReportLanguage(language: string): void;
 	setUiLanguage(value: unknown): void;
@@ -170,6 +188,7 @@ export function createAppSettings(deps: AppSettingsDeps): AppSettings {
 	return {
 		setReportFolder: (folder) => run((s) => void setReportFolder(s, folder)),
 		toggleDateField: (field, on) => run((s) => void toggleDateField(s, field, on)),
+		setDefaultRangePreset: (value) => run((s) => void setDefaultRangePreset(s, value)),
 		setWeekStartsOnMonday: (value) => run((s) => void setWeekStartsOnMonday(s, value)),
 		setReportLanguage: (language) => run((s) => void setReportLanguage(s, language)),
 		setUiLanguage: (value) => run((s) => void setUiLanguage(s, value)),

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeSettings } from "../src/settings/logic";
+import { coerceDateFields, coerceRangePreset } from "../src/settings/values";
 import { DEFAULT_SETTINGS, PRESET_PROVIDERS } from "../src/types";
 
 /** 只取归一化后的设置本身（迁移密钥由 pendingSecrets 单独测）。 */
@@ -62,6 +63,36 @@ test("normalizeSettings 日期口径缺省（无该字段）才回退默认", ()
 test("normalizeSettings 日期口径：载入原样保留（过滤非法项是变更侧规则）", () => {
 	const settings = load({ dateFields: ["due", "bogus", "due", "completedDate"] });
 	assert.deepEqual(settings.dateFields, ["due", "bogus", "due", "completedDate"]);
+});
+
+test("normalizeSettings 默认区间：合法值原样保留", () => {
+	for (const preset of ["week", "month", "quarter", "year"] as const) {
+		assert.equal(load({ defaultRangePreset: preset }).defaultRangePreset, preset);
+	}
+});
+
+test("normalizeSettings 默认区间：缺省 / 非法值兜底为本周（单选枚举无「无效档」）", () => {
+	assert.equal(load({}).defaultRangePreset, DEFAULT_SETTINGS.defaultRangePreset);
+	assert.equal(load({ defaultRangePreset: "bogus" }).defaultRangePreset, "week");
+	assert.equal(load({ defaultRangePreset: 42 }).defaultRangePreset, "week");
+	assert.equal(load({ defaultRangePreset: null }).defaultRangePreset, "week");
+});
+
+test("#118 注入收口：口径去重、丢弃非法字段名；非数组回退空集由调用方决定", () => {
+	assert.deepEqual(
+		coerceDateFields(["due", "bogus", "due", "completedDate"]),
+		["due", "completedDate"]
+	);
+	assert.deepEqual(coerceDateFields([]), []);
+	assert.equal(coerceDateFields("due"), null);
+	assert.equal(coerceDateFields(undefined), null);
+});
+
+test("#118 值域：周期预设非法值兜底本周（与 dateFields 的载入策略不同）", () => {
+	assert.equal(coerceRangePreset("month"), "month");
+	assert.equal(coerceRangePreset("year"), "year");
+	assert.equal(coerceRangePreset("custom"), "week");
+	assert.equal(coerceRangePreset(123), "week");
 });
 
 test("normalizeSettings 报告语言空回退默认、界面语言非法归一 auto（与变更一致）", () => {
