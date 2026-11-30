@@ -77,7 +77,7 @@ test("loadSettings 有旧明文：迁移写入密钥后落盘一次", async () =
 
 	const id = secretIdForProvider("deepseek");
 	assert.equal(fake.secrets[id], "sk-old");
-	assert.equal(settings.providers[0].apiKeySecretId, id);
+	assert.equal(settings.providers.find((p) => p.id === "deepseek")!.apiKeySecretId, id);
 });
 
 test("loadSettings 迁移先于落盘：save 是最后一个 IO 调用", async () => {
@@ -95,14 +95,19 @@ test("loadSettings 纯空白旧明文：归一阶段即丢弃，不写密钥", a
 	const settings = await loadSettings(fake.io);
 	assert.deepEqual(fake.events, ["loadRaw", "save"], "空白明文不进入待迁移项；未配置清空启用集触发一次落盘");
 	assert.deepEqual(fake.secrets, {});
-	assert.equal(settings.providers[0].apiKeySecretId, "");
-	assert.deepEqual(settings.providers[0].models, [], "未配置（密钥名为空）⇒ 无启用模型");
+	const deepseek = settings.providers.find((p) => p.id === "deepseek")!;
+	assert.equal(deepseek.apiKeySecretId, "");
+	assert.deepEqual(deepseek.models, [], "未配置（密钥名为空）⇒ 无启用模型");
 });
 
 test("loadSettings 旧明文迁移回填密钥名后：启用集保留（清理规则不误伤）", async () => {
 	const fake = fakeIO(rawWithLegacySecret("sk-old"));
 	const settings = await loadSettings(fake.io);
-	assert.deepEqual(settings.providers[0].models, ["m1"], "配置过（迁移后有密钥名）则保留");
+	assert.deepEqual(
+		settings.providers.find((p) => p.id === "deepseek")!.models,
+		["m1"],
+		"配置过（迁移后有密钥名）则保留"
+	);
 });
 
 test("loadSettings 预设供应商密钥名为空：载入清空启用集并落盘（#90）", async () => {
@@ -123,7 +128,11 @@ test("loadSettings 预设供应商密钥名为空：载入清空启用集并落�
 		activeModel: "",
 	});
 	const settings = await loadSettings(fake.io);
-	assert.deepEqual(settings.providers[0].models, [], "未配置 ⇒ 无任何模型");
+	assert.deepEqual(
+		settings.providers.find((p) => p.id === "kimi")!.models,
+		[],
+		"未配置 ⇒ 无任何模型"
+	);
 	assert.deepEqual(fake.saved, [settings], "存量残留清理落盘一次");
 	assert.deepEqual(fake.events, ["loadRaw", "save"]);
 });
@@ -145,7 +154,10 @@ test("loadSettings 预设供应商已配置密钥名：启用集保留、不落�
 		activeModel: "kimi-latest",
 	});
 	const settings = await loadSettings(fake.io);
-	assert.deepEqual(settings.providers[0].models, ["kimi-latest"]);
+	assert.deepEqual(
+		settings.providers.find((p) => p.id === "kimi")!.models,
+		["kimi-latest"]
+	);
 	assert.equal(settings.activeModel, "kimi-latest");
 	assert.deepEqual(fake.events, ["loadRaw"], "无变更不落盘");
 });
@@ -168,7 +180,7 @@ test("loadSettings 自定义供应商密钥名为空：模型行保留（手工�
 	});
 	const settings = await loadSettings(fake.io);
 	assert.deepEqual(
-		(settings.providers[0] as { customModels?: unknown[] }).customModels,
+		(settings.providers.find((p) => p.id === "custom_x") as { customModels?: unknown[] }).customModels,
 		[{ id: "mc1", modelId: "m" }]
 	);
 	assert.deepEqual(fake.events, ["loadRaw"]);
@@ -236,7 +248,7 @@ test("loadSettings 合法 apiStyle 原样保留；非法值剔除", async () => 
 	assert.deepEqual(fake.events, ["loadRaw"]);
 });
 
-test("loadSettings 内置预设补齐（#105）：追加到末尾、不覆盖既有项、幂等、不因补齐落盘", async () => {
+test("loadSettings 内置预设补齐（#105）：按规范顺序补齐、不覆盖既有项、幂等、不因补齐落盘", async () => {
 	const raw = {
 		providers: [
 			{
@@ -264,12 +276,10 @@ test("loadSettings 内置预设补齐（#105）：追加到末尾、不覆盖既
 	const fake = fakeIO(raw);
 	const settings = await loadSettings(fake.io);
 	const ids = settings.providers.map((p) => p.id);
-	assert.equal(ids[0], "kimi", "既有顺序不变");
-	assert.equal(ids[1], "custom_z");
 	assert.deepEqual(
-		ids.slice(2),
-		["deepseek", "qwen", "minimax", "anthropic", "openai"],
-		"缺失的内置预设按定义顺序追加到末尾"
+		ids,
+		["openai", "anthropic", "kimi", "deepseek", "qwen", "minimax", "custom_z"],
+		"缺失预设补齐后按规范顺序排：内置在前、自定义在后"
 	);
 	const openai = settings.providers.find((p) => p.id === "openai");
 	assert.equal(openai?.baseUrl, "https://api.openai.com/v1");

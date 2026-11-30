@@ -154,10 +154,15 @@ test("normalizeSettings 保留新结构的 apiKeySecretId", () => {
 		{ id: "deepseek", name: "DeepSeek", type: "preset" as const, baseUrl: "https://api.deepseek.com", apiKeySecretId: "my-key", models: ["m1"], authType: "bearer" as const },
 	];
 	const { settings, pendingSecrets } = normalizeSettings({ providers, activeProviderId: "deepseek", activeModel: "m1" });
-	// 内置预设补齐（#105 / #106）会把缺失的预设追加到末尾；本用例只关心既有项不被改写。
+	// 内置预设补齐（#105 / #106）会把缺失的预设补进来；顺序按规范顺序（OpenAI / Anthropic 置顶）。
 	assert.equal(settings.providers.length, 6);
-	assert.equal(settings.providers[0].id, "deepseek", "既有顺序不变");
-	assert.equal(settings.providers[0].apiKeySecretId, "my-key");
+	assert.deepEqual(
+		settings.providers.slice(0, 2).map((p) => p.id),
+		["openai", "anthropic"],
+		"内置预设置顶"
+	);
+	const deepseek = settings.providers.find((p) => p.id === "deepseek")!;
+	assert.equal(deepseek.apiKeySecretId, "my-key", "既有项不被改写");
 	assert.equal(settings.activeProviderId, "deepseek");
 	assert.equal(settings.activeModel, "m1");
 	assert.deepEqual(pendingSecrets, [], "新结构无待迁移明文");
@@ -168,7 +173,7 @@ test("normalizeSettings 把供应商的旧明文 apiKey 收集进 pendingSecrets
 		{ id: "deepseek", name: "DeepSeek", type: "preset" as const, baseUrl: "https://api.deepseek.com", apiKey: "sk-old", models: ["m1"], authType: "bearer" as const },
 	];
 	const { settings, pendingSecrets } = normalizeSettings({ providers, activeProviderId: "deepseek" });
-	assert.equal(settings.providers[0].apiKeySecretId, "");
+	assert.equal(settings.providers.find((p) => p.id === "deepseek")!.apiKeySecretId, "");
 	assert.deepEqual(pendingSecrets, [{ providerId: "deepseek", plaintext: "sk-old" }]);
 });
 
@@ -177,7 +182,7 @@ test("normalizeSettings 同时存在密钥名与旧明文时，明文仍进入 p
 		{ id: "deepseek", name: "DeepSeek", type: "preset" as const, baseUrl: "https://api.deepseek.com", apiKeySecretId: "existing", apiKey: "sk-old", models: ["m1"], authType: "bearer" as const },
 	];
 	const { settings, pendingSecrets } = normalizeSettings({ providers, activeProviderId: "deepseek" });
-	assert.equal(settings.providers[0].apiKeySecretId, "existing");
+	assert.equal(settings.providers.find((p) => p.id === "deepseek")!.apiKeySecretId, "existing");
 	assert.deepEqual(pendingSecrets, [{ providerId: "deepseek", plaintext: "sk-old" }], "明文不得被静默丢弃");
 });
 
@@ -418,7 +423,7 @@ test("normalizeSettings 习得能力：无合法条目不发明（读取侧＝�
 			},
 		],
 	});
-	assert.equal(settings.providers[0].learnedByModel, undefined);
+	assert.equal(settings.providers.find((p) => p.id === "p")!.learnedByModel, undefined);
 });
 
 test("normalizeSettings 习得能力归一化幂等：归一后载入原样保留", () => {

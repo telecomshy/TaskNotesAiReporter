@@ -34,6 +34,7 @@ import {
 	coerceWeekStartsOnMonday,
 } from "./values";
 import { uniquifyProviderNames } from "./providerNames";
+import { orderProvidersInPlace } from "./providerOrder";
 
 export type { TaskNotesAIHelperSettings } from "../types";
 
@@ -211,7 +212,9 @@ export function normalizeSettings(raw: unknown): NormalizedSettings {
 		for (const p of settings.providers) initializeModelCatalog(p, undefined);
 	}
 
-	// 供应商名称唯一化（#120）：按出现顺序归一重名；只改内存副本，不因此强制落盘。
+	// 供应商显示顺序（#120 后续）：内置在前、自定义在后；OpenAI / Anthropic 置顶。
+	// 只归内存里的顺序，不因此强制落盘；重名归一化按最终显示顺序处理。
+	orderProvidersInPlace(settings.providers);
 	uniquifyProviderNames(settings.providers);
 
 	// 选用的供应商与模型
@@ -233,8 +236,9 @@ export function normalizeSettings(raw: unknown): NormalizedSettings {
 }
 
 /**
- * 内置预设补齐（#105）：按 id 追加**缺失**的内置预设——只追加、不覆盖既有项、不移动既有顺序
- * （追加到列表末尾）。幂等；**不因补齐触发落盘**（载入本身的写入只由密钥迁移与清理决定）。
+ * 内置预设补齐（#105）：按 id 追加**缺失**的内置预设——只追加、不覆盖既有项、不移动既有相对顺序
+ * （先追加到列表末尾，随后由 `orderProvidersInPlace` 归一到显示顺序）。幂等；
+ * **不因补齐触发落盘**（载入本身的写入只由密钥迁移与清理决定）。
  * 全新安装直接由 `DEFAULT_SETTINGS` 获得同一组预设，故两条路径的预设集一致。
  */
 function backfillPresetProviders(providers: ModelProvider[]): void {

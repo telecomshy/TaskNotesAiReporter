@@ -8,6 +8,9 @@
 
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ModelProvider } from "../src/types";
 import { FakeEl } from "./fakes/dom";
 import { renderSettingsTabHarness, type SettingsTabHarness } from "./fakes/settingsTabHarness";
@@ -324,8 +327,17 @@ test("模板删除：取消不删；确认才删", () => {
 	);
 });
 
-test("模板编辑弹窗：占位符面板默认收起，展开后 15 个 chip 可插入光标处", () => {
-	const h = renderSettingsTabHarness({
+test("占位符面板默认折叠依赖的全局 tah-hidden 规则存在", () => {
+	const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+	const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
+	assert.match(
+		css,
+		/\.tah-hidden\.tah-hidden\s*\{[^}]*display:\s*none/,
+		"重写设置页样式时不得删掉全局隐藏规则"
+	);
+});
+
+test("模板编辑弹窗：占位符面板默认收起，展开后 15 个 chip 可插入光标处", () => {	const h = renderSettingsTabHarness({
 		mutate: (state) => {
 			state.templates = [{ id: "tpl_a", name: "模板 A", content: "" }];
 		},
