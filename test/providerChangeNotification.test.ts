@@ -116,6 +116,11 @@ const CASES: CommandCase[] = [
 		run: (p) => p.addModel(PROVIDER_ID),
 	},
 	{
+		name: "addManualModel",
+		kind: "selectable",
+		run: (p) => p.addManualModel(PROVIDER_ID, "m3"),
+	},
+	{
 		name: "renameModel",
 		kind: "selectable",
 		run: (p) => p.renameModel(PROVIDER_ID, ROW_ID, "m2"),

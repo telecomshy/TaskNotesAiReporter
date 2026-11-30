@@ -24,6 +24,10 @@ export class FakeEl {
 	disabled = false;
 	label = "";
 	title = "";
+	rows = 0;
+	/** 文本控件的选区（textarea 插入占位符用）。 */
+	selectionStart = 0;
+	selectionEnd = 0;
 	/** 测试用：视图是否请求过本元素聚焦（不模拟浏览器焦点语义）。 */
 	focused = false;
 	attributes = new Map<string, string>();
@@ -144,6 +148,12 @@ export class FakeEl {
 	/** 测试用：记录「视图请求本元素聚焦」，不模拟浏览器焦点语义。 */
 	focus(): void {
 		this.focused = true;
+	}
+
+	/** textarea 选区 API（占位符插入测试用）。 */
+	setSelectionRange(start: number, end: number): void {
+		this.selectionStart = start;
+		this.selectionEnd = end;
 	}
 
 	/** 测试用：触发某类事件的全部监听器。 */

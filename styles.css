@@ -12,213 +12,343 @@
 	flex-direction: column;
 }
 
+/* Tab 条：中性胶囊——默认透明，hover/active 用 hover 背景，不用 accent 填充 */
 .tah-tab-bar {
 	display: flex;
-	gap: 0.3rem;
+	align-items: center;
+	gap: 4px;
+	flex-wrap: wrap;
 	margin-bottom: 1.25rem;
-	padding-bottom: 0;
 }
 
-.tah-tab-btn {
-	padding: 0.45rem 1.1rem;
-	border: none;
+button.tah-tab-btn {
+	height: 28px;
+	padding: 3px 10px;
+	border: 1px solid transparent;
+	border-radius: 8px;
 	background: transparent;
-	cursor: pointer;
-	font-weight: 500;
-	font-size: 0.88rem;
 	color: var(--text-muted);
-	border-radius: 6px;
-	transition: all 0.15s ease;
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+	line-height: 1.4;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: none;
 }
 
-.tah-tab-btn:hover {
-	color: var(--text-normal);
+button.tah-tab-btn:hover {
 	background: var(--background-modifier-hover);
+	color: var(--text-normal);
 }
 
-.tah-tab-active {
-	color: var(--text-on-accent);
-	background: var(--interactive-accent);
+button.tah-tab-btn.tah-tab-btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+button.tah-tab-active {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
 	font-weight: 600;
+}
+
+.tah-docs-link {
+	margin-inline-start: auto;
+	padding: 3px 8px;
+	border-radius: 8px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.tah-docs-link:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.tah-docs-link:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
 }
 
 .tah-tab-content {
 	min-width: 0;
 }
 
-/* 当前选用模型摘要 */
-.tah-active-summary {
+/* 页面头 */
+.tah-page-header {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
-	gap: 1rem;
-	padding: 0.6rem 0.8rem;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	margin-bottom: 1rem;
-	background: var(--background-secondary);
+	gap: 16px;
+	flex-wrap: wrap;
+	margin: 0 0 1rem;
+	padding-bottom: 12px;
+	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.tah-active-label {
-	font-weight: 500;
-}
-
-.tah-active-empty {
-	color: var(--text-muted);
-}
-
-.tah-test-btn {
-	padding: 0.3rem 0.9rem;
-	cursor: pointer;
-}
-
-.tah-provider-title {
-	margin: 1.25rem 0 0.25rem;
-}
-
-/* 添加模型供应商按钮 */
-.tah-add-provider-row {
-	margin-top: 1rem;
-}
-
-.tah-add-provider-btn {
-	padding: 0.6rem 1.2rem;
-	border: 1px dashed var(--background-modifier-border);
-	border-radius: 8px;
-	background: transparent;
-	cursor: pointer;
-	font-size: 0.88rem;
-	color: var(--text-muted);
-	transition: all 0.15s;
-	width: 100%;
-}
-
-.tah-add-provider-btn:hover {
-	border-color: var(--interactive-accent);
-	color: var(--interactive-accent);
-	background: rgba(var(--interactive-accent-rgb), 0.05);
-}
-
-/* 供应商删除按钮 */
-.tah-provider-delete-btn {
-	border: none;
-	background: transparent;
-	cursor: pointer;
-	color: var(--text-faint);
-	font-size: 0.9rem;
-	padding: 0.15rem 0.4rem;
-	border-radius: 4px;
-	flex-shrink: 0;
-}
-
-.tah-provider-delete-btn:hover {
-	color: var(--text-error);
-	background: rgba(var(--text-error-rgb), 0.1);
-}
-
-/* 供应商卡片 */
-.tah-provider-list {
-	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
-	margin-top: 0.75rem;
-}
-
-.tah-provider-card {
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	overflow: hidden;
-}
-
-.tah-provider-header {
-	display: flex;
-	align-items: center;
-	gap: 0.6rem;
-	padding: 0.8rem 0.9rem;
-	cursor: pointer;
-	user-select: none;
-}
-
-.tah-provider-header:hover {
-	background: var(--background-modifier-hover);
-}
-
-.tah-provider-arrow {
-	color: var(--text-muted);
-	font-size: 0.8rem;
-	width: 1rem;
-	text-align: center;
-	flex-shrink: 0;
-}
-
-.tah-provider-dot {
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--text-faint);
-	flex-shrink: 0;
-}
-
-.tah-provider-configured .tah-provider-dot {
-	background: var(--interactive-accent);
-}
-
-.tah-provider-name {
-	font-weight: 500;
-	flex: 1;
-}
-
-.tah-provider-count {
-	font-size: 0.8rem;
-	color: var(--text-muted);
-}
-
-.tah-provider-status {
-	font-size: 0.75rem;
-	padding: 0.15rem 0.55rem;
-	border-radius: 10px;
-	background: var(--background-modifier-hover);
-	color: var(--text-muted);
-	flex-shrink: 0;
-}
-
-.tah-provider-configured .tah-provider-status {
-	background: rgba(var(--interactive-accent-rgb), 0.15);
-	color: var(--interactive-accent);
-}
-
-/* 展开区纵向节奏只由 gap 决定，字段行不叠 margin（此前 margin 与 flex gap 双叠，行距翻倍）。
-   内置与自定义卡同一取值，两种供应商卡行距保持一致。 */
-.tah-provider-body {
-	padding: 1rem 1rem 1.1rem;
-	border-top: 1px solid var(--background-modifier-border);
-	display: flex;
-	flex-direction: column;
-	gap: 0.6rem;
-}
-
-.tah-provider-field {
-	display: flex;
-	align-items: center;
-	gap: 0.7rem;
-}
-.tah-provider-field-label {
-	width: 5.5rem;
-	font-size: 0.85rem;
-	color: var(--text-muted);
-	flex-shrink: 0;
-}
-
-.tah-provider-input {
-	flex: 1;
+.tah-page-header-text {
 	min-width: 0;
 }
 
-/* 通用隐藏开关（替代内联 style.display 赋值；双类提高优先级以覆盖元素自身 display）。
-   取舍：优先级低于主题中带 !important 的声明——`.tah-*` 类不会被主题针对，属可接受；
-   目录 CSS lint 要求移除 !important，故不在此使用。 */
-.tah-hidden.tah-hidden {
-	display: none;
+.tah-page-title {
+	margin: 0;
+	font-size: var(--font-ui-large);
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.tah-page-desc {
+	margin: 6px 0 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
+}
+
+.tah-page-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding-top: 2px;
+	flex-shrink: 0;
+}
+
+/* section 标题 */
+.tah-section-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin: 24px 0 2px;
+	flex-wrap: wrap;
+}
+
+.tah-section-text {
+	min-width: 0;
+}
+
+.tah-section-title {
+	margin: 0;
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+.tah-section-desc {
+	margin: 4px 0 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
+}
+
+.tah-section-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
+.tah-add-provider-btn,
+.tah-add-template-btn,
+.tah-add-model-btn,
+.tah-fetch-models-btn,
+.tah-picker-btn {
+	padding: 4px 10px;
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+
+/* 挑选框的次要按钮：保留旧 .tah-auth-btn 的外观，但不复用旧卡片的类名 */
+button.tah-picker-btn {
+	appearance: none;
+	padding: 0.3rem 0.8rem;
+	font: inherit;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-primary);
+	box-shadow: none;
+}
+
+button.tah-picker-btn.tah-picker-btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+/* 扁平行：TaskNotes 风格的分隔线，不是 1.15 的卡片 */
+.tah-settings .setting-item,
+.tah-settings-modal .setting-item {
+	display: flex;
+	align-items: flex-start;
+	gap: 16px;
+	padding: 16px 0;
+	margin: 0;
+	border: none;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.tah-settings .setting-item:last-child,
+.tah-settings-modal .setting-item:last-child {
+	border-bottom: none;
+}
+
+.tah-settings .setting-item.tah-row-centered,
+.tah-settings-modal .setting-item.tah-row-centered {
+	align-items: center;
+}
+
+/* 相关配置共用一个块：块内不画线，块后一条线 */
+.tah-related-pair {
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.tah-related-pair .setting-item {
+	border-bottom: none;
+}
+
+.tah-related-pair:last-child {
+	border-bottom: none;
+}
+
+.tah-settings .setting-item-info,
+.tah-settings-modal .setting-item-info {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.tah-settings .setting-item-name,
+.tah-settings-modal .setting-item-name {
+	font-size: 14px;
+	font-weight: 500;
+	color: var(--text-normal);
+	line-height: 1.3;
+}
+
+.tah-settings .setting-item-description,
+.tah-settings-modal .setting-item-description {
+	margin-top: 3px;
+	color: var(--text-muted);
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+
+.tah-settings .setting-item-control,
+.tah-settings-modal .setting-item-control {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+	flex-shrink: 0;
+	flex-wrap: wrap;
+}
+
+/* 当前模型下拉：显式声明盖过主题控件外观（箭头自绘），见 CODING_STANDARDS「UI and CSS」 */
+select.tah-model-select {
+	appearance: none;
+	flex: none;
+	max-width: min(55%, 320px);
+	font: inherit;
+	font-size: var(--font-ui-small);
+	padding: 0.35rem 1.8rem 0.35rem 0.65rem;
+	border-radius: 6px;
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+		linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+	background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+	background-size: 5px 5px;
+	background-repeat: no-repeat;
+	color: var(--text-normal);
+	box-shadow: none;
+	cursor: pointer;
+}
+
+select.tah-model-select:hover {
+	border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+}
+
+select.tah-model-select.tah-model-select:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+	box-shadow: none;
+}
+
+/* 思考能力徽标：内置＝紫 / 实测＝绿 / 未知＝灰 / 警示＝琥珀 */
+.tah-thinking-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 11px;
+	font-weight: 700;
+	padding: 3px 9px;
+	border-radius: 999px;
+	white-space: nowrap;
+}
+
+.tah-thinking-badge-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.tah-thinking-badge-builtin {
+	background: rgba(107, 92, 231, 0.14);
+	color: #6b5ce7;
+}
+
+.tah-thinking-badge-learned {
+	background: rgba(44, 122, 68, 0.16);
+	color: #2c7a44;
+}
+
+.tah-thinking-badge-unknown {
+	background: var(--background-modifier-border);
+	color: var(--text-muted);
+}
+
+.tah-thinking-badge-warn {
+	background: rgba(207, 139, 60, 0.16);
+	color: var(--text-warning, #cf8b3c);
+}
+
+/* 文字链接（思考测试 / 次要动作） */
+button.tah-link-btn {
+	appearance: none;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+	white-space: nowrap;
+	box-shadow: none;
+}
+
+button.tah-link-btn:hover:not(:disabled) {
+	color: var(--text-accent-hover);
+	text-decoration: underline;
+}
+
+button.tah-link-btn.tah-link-btn:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+button.tah-link-btn:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+button.tah-link-btn-muted:disabled {
+	color: var(--text-muted);
+	opacity: 1;
 }
 
 /* 密钥选择控件：固定点掩码 + 原生「更改」按钮；隐藏原生「点 + ×」显示 */
@@ -249,7 +379,6 @@
 	display: none;
 }
 
-/* 「管理密钥」入口：低调链接样式（重命名/删除归 Obsidian 密钥存储） */
 .tah-secret-manage-btn {
 	flex-shrink: 0;
 	padding: 0.1rem 0.4rem;
@@ -265,481 +394,217 @@
 	color: var(--text-normal);
 }
 
-/* 所选密钥在 SecretStorage 中缺失时的内联提示（换行显示） */
 .tah-secret-hint {
 	flex-basis: 100%;
 	font-size: 0.8rem;
 	color: var(--text-error);
 }
 
-.tah-fetch-models-btn,
-.tah-test-custom-btn,
-.tah-save-custom-btn {
-	padding: 0.35rem 0.9rem;
-	cursor: pointer;
-}
-
-.tah-test-custom-btn {
-	background: var(--background-primary);
-	color: var(--text-normal);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	font-weight: 500;
-}
-
-.tah-test-custom-btn:hover {
-	background: var(--background-modifier-hover);
-}
-
-.tah-save-custom-btn {
-	background: var(--interactive-accent);
-	color: var(--text-on-accent);
-	border: none;
-	border-radius: 6px;
-	font-weight: 500;
-}
-
-.tah-save-custom-btn:hover {
-	opacity: 0.9;
-}
-
-/* 「启用模型」标签行：标签居左，「获取模型列表」居右（本区半自动入口，拉取 → 挑选） */
-.tah-provider-models-label {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.5rem;
-	font-size: 0.85rem;
+.tah-readonly {
 	color: var(--text-muted);
-	margin-top: 0.5rem;
-	margin-bottom: 0.4rem;
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
 }
 
-.tah-provider-models {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.45rem;
-	align-items: center;
-}
-
-/* 模型标签仅做列表展示（#91），不可点击选择 */
-.tah-model-tag {
-	padding: 0.3rem 0.75rem;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	font-size: 0.85rem;
-	background: var(--background-primary);
-}
-
-/* 当前生效的模型标签 */
-.tah-model-tag-active {
-	border-color: var(--interactive-accent);
-	background: rgba(var(--interactive-accent-rgb), 0.15);
+.tah-active-badge {
+	font-size: 0.72rem;
+	padding: 0.05rem 0.45rem;
+	border-radius: 999px;
+	background: color-mix(in oklch, var(--interactive-accent) 15%, transparent);
 	color: var(--interactive-accent);
-	font-weight: 600;
+	border: 1px solid color-mix(in oklch, var(--interactive-accent) 45%, transparent);
+	white-space: nowrap;
 }
 
-.tah-model-more {
-	font-size: 0.8rem;
-	color: var(--text-muted);
-	cursor: pointer;
+.tah-provider-model-row .setting-item-name {
+	font-family: var(--font-monospace);
+	font-size: 13px;
 }
 
-.tah-model-more:hover {
-	color: var(--text-normal);
+/* 设置弹窗 */
+.modal.tah-provider-modal {
+	max-width: min(92vw, 720px);
+	width: min(92vw, 720px);
 }
 
-/* 认证方式按钮 */
-.tah-auth-group {
+.modal.tah-template-modal {
+	max-width: min(92vw, 640px);
+	width: min(92vw, 640px);
+}
+
+.modal.tah-confirm-modal {
+	max-width: min(92vw, 480px);
+	width: min(92vw, 480px);
+}
+
+.tah-modal-actions {
 	display: flex;
-	gap: 0.4rem;
+	justify-content: flex-end;
+	align-items: center;
+	gap: 8px;
+	margin-top: 20px;
+	padding-top: 12px;
+	border-top: 1px solid var(--background-modifier-border);
 }
 
-button.tah-auth-btn {
+/* 供应商弹窗的最后一行 Setting 已有底线，操作区不再叠一条 */
+.tah-settings-modal:not(.tah-template-modal) .tah-modal-actions {
+	border-top: none;
+}
+
+.tah-modal-back-row {
+	display: flex;
+	align-items: center;
+	margin-bottom: 8px;
+}
+
+.tah-confirm-text {
+	margin: 8px 0 16px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
+}
+
+.tah-form-label {
+	margin: 16px 0 4px;
+	font-size: var(--font-ui-small);
+	font-weight: 500;
+}
+
+.tah-form-label:first-child {
+	margin-top: 0;
+}
+
+.tah-full-input {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.tah-template-content-input {
+	width: 100%;
+	box-sizing: border-box;
+	resize: vertical;
+	min-height: 220px;
+}
+
+button.tah-placeholder-toggle {
 	appearance: none;
-	padding: 0.3rem 0.8rem;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 2px 0 6px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-accent);
+	font-size: var(--font-ui-smaller);
+	font-weight: 500;
 	cursor: pointer;
-	background: var(--background-primary);
 	box-shadow: none;
 }
 
-button.tah-auth-btn:disabled {
-	opacity: 0.5;
-	cursor: default;
+button.tah-placeholder-toggle:hover {
+	color: var(--text-accent-hover);
+	text-decoration: underline;
 }
 
-button.tah-auth-btn.tah-auth-active {
-	background: rgba(var(--interactive-accent-rgb), 0.15);
-	border-color: var(--interactive-accent);
-	color: var(--interactive-accent);
-	font-weight: 500;
-}
-
-/* 上面重置了 box-shadow，焦点环由这里显式补回（键盘焦点必须可见，#105 起方言单选也走该类） */
-button.tah-auth-btn.tah-auth-btn:focus-visible {
+button.tah-placeholder-toggle.tah-placeholder-toggle:focus-visible {
 	outline: 2px solid var(--interactive-accent);
 	outline-offset: 2px;
+	box-shadow: none;
 }
 
-/* 「接口方言」的地址提示（#105）：纵向节奏由卡内 flex gap 决定，不叠加自身 margin */
-.tah-provider-style-hint {
-	margin: 0;
-	font-size: 0.8rem;
-}
-
-/* ===== 「选择模型」卡（#88，P1 同卡第二行）：第一行选择模型，分隔线下「思考」两档开关，卡脚注徽标行 ===== */
-
-.tah-model-card {
+.tah-placeholder-panel {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin-top: 8px;
+	padding: 12px;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: 8px;
-	background: var(--background-primary);
-	padding: 1rem 1.15rem;
-	margin-bottom: 1.2rem;
+	background: var(--background-primary-alt);
 }
 
-.tah-model-card-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 1rem;
-}
-
-.tah-model-card-text {
+.tah-placeholder-group {
 	min-width: 0;
 }
 
-.tah-model-card-name {
+.tah-placeholder-title {
+	margin-bottom: 4px;
+	color: var(--text-muted);
+	font-size: 11px;
 	font-weight: 600;
 }
 
-.tah-model-card-desc {
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-	margin-top: 3px;
-	line-height: 1.55;
-}
-
-.tah-model-card-divider {
-	border-top: 1px solid var(--background-modifier-border);
-	margin: 0.85rem 0;
-}
-
-/* 模型下拉：显式声明盖过主题控件外观（箭头自绘），见 CODING_STANDARDS「UI and CSS」 */
-select.tah-model-select {
-	appearance: none;
-	flex: none;
-	max-width: 55%;
-	font: inherit;
-	font-size: var(--font-ui-small);
-	padding: 0.45rem 1.8rem 0.45rem 0.75rem;
-	border-radius: 6px;
-	border: 1px solid var(--background-modifier-border);
-	background-color: var(--background-primary);
-	background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
-		linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
-	background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
-	background-size: 5px 5px;
-	background-repeat: no-repeat;
-	color: var(--text-normal);
-	box-shadow: none;
-	cursor: pointer;
-}
-
-select.tah-model-select:hover {
-	border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
-}
-
-select.tah-model-select.tah-model-select:focus-visible {
-	outline: 2px solid var(--interactive-accent);
-	outline-offset: 1px;
-	box-shadow: none;
-}
-
-/* 「思考」两档滑动开关（#88）：禁用态半透明（强制思考 / 无思考 / 能力未知置灰） */
-button.tah-thinking-switch {
-	appearance: none;
-	position: relative;
-	flex: none;
-	width: 42px;
-	height: 23px;
-	padding: 0;
-	border: none;
-	border-radius: 12px;
-	background: var(--background-modifier-border-hover, var(--background-modifier-border));
-	box-shadow: none;
-	cursor: pointer;
-	transition: background 0.15s;
-}
-
-button.tah-thinking-switch:hover:not(:disabled) {
-	filter: brightness(1.08);
-}
-
-button.tah-thinking-switch.tah-thinking-switch:focus-visible {
-	outline: 2px solid var(--interactive-accent);
-	outline-offset: 2px;
-	box-shadow: none;
-}
-
-button.tah-thinking-switch::after {
-	content: "";
-	position: absolute;
-	top: 2.5px;
-	left: 2.5px;
-	width: 18px;
-	height: 18px;
-	border-radius: 50%;
-	background: #fff;
-	transition: left 0.15s;
-	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-}
-
-button.tah-thinking-switch[aria-checked="true"] {
-	background: var(--interactive-accent);
-}
-
-button.tah-thinking-switch[aria-checked="true"]::after {
-	left: 21.5px;
-}
-
-button.tah-thinking-switch:disabled {
-	opacity: 0.42;
-	cursor: not-allowed;
-}
-
-/* 卡脚注：能力徽标 ＋ 备注 ＋ 右对齐测试入口。徽标四色——内置＝紫 / 实测＝绿 / 未知＝灰 / 警示＝琥珀 */
-.tah-thinking-foot {
+.tah-placeholder-chips {
 	display: flex;
-	align-items: center;
-	gap: 0.6rem;
-	margin-top: 0.7rem;
 	flex-wrap: wrap;
+	gap: 4px;
 }
 
-.tah-thinking-badge {
+button.tah-placeholder-chip {
+	appearance: none;
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
-	font-size: 11px;
-	font-weight: 700;
-	padding: 3px 9px;
-	border-radius: 999px;
-	white-space: nowrap;
-}
-
-.tah-thinking-badge-dot {
-	width: 6px;
-	height: 6px;
-	border-radius: 50%;
-	background: currentColor;
-}
-
-.tah-thinking-badge-builtin {
-	background: rgba(107, 92, 231, 0.14);
-	color: #6b5ce7;
-}
-
-/* 「实测」徽标（习得能力，#89）：习得档徽标，随测试时间戳呈现 */
-.tah-thinking-badge-learned {
-	background: rgba(44, 122, 68, 0.16);
-	color: #2c7a44;
-}
-
-.tah-thinking-badge-unknown {
-	background: var(--background-modifier-border);
-	color: var(--text-muted);
-}
-
-.tah-thinking-badge-warn {
-	background: rgba(207, 139, 60, 0.16);
-	color: var(--text-warning, #cf8b3c);
-}
-
-.tah-thinking-footnote {
-	font-size: var(--font-ui-smaller, 12px);
-	color: var(--text-muted);
-}
-
-.tah-thinking-footnote-warn {
-	color: var(--text-warning, #cf8b3c);
-}
-
-.tah-thinking-foot-spacer {
-	flex: 1;
-}
-
-/* 测试入口位：未知档「测试思考能力」按钮（#89 思考测试已落地） */
-button.tah-thinking-test-btn {
-	appearance: none;
-	font: inherit;
-	font-size: var(--font-ui-smaller, 12px);
-	font-weight: 700;
-	padding: 5px 13px;
-	border-radius: 6px;
-	border: 1px solid var(--interactive-accent);
-	background: var(--interactive-accent);
-	color: var(--text-on-accent, #fff);
-	box-shadow: none;
-	white-space: nowrap;
-	cursor: pointer;
-}
-
-button.tah-thinking-test-btn:hover:not(:disabled) {
-	filter: brightness(1.08);
-}
-
-button.tah-thinking-test-btn.tah-thinking-test-btn:focus-visible {
-	outline: 2px solid var(--interactive-accent);
-	outline-offset: 2px;
-	box-shadow: none;
-}
-
-button.tah-thinking-test-btn:disabled {
-	opacity: 0.42;
-	cursor: not-allowed;
-}
-
-/* 测试入口位的「已知，无需测试」形态（显示矩阵「置灰」列） */
-button.tah-thinking-test-done {
-	appearance: none;
-	font: inherit;
-	font-size: var(--font-ui-smaller, 12px);
-	padding: 5px 13px;
-	border-radius: 6px;
+	gap: 6px;
+	padding: 3px 7px;
 	border: 1px solid var(--background-modifier-border);
-	background: transparent;
-	color: var(--text-muted);
-	box-shadow: none;
-	white-space: nowrap;
-	cursor: default;
-}
-
-/* 习得档的「重新测试」文字入口（#89，原型 btn-link 形态：文字链接，点击＝清习得并重跑） */
-button.tah-thinking-test-link {
-	appearance: none;
-	font: inherit;
-	font-size: var(--font-ui-smaller, 12px);
-	padding: 4px 2px;
-	border: none;
-	background: none;
-	color: var(--interactive-accent);
-	box-shadow: none;
-	white-space: nowrap;
-	text-decoration: underline;
-	cursor: pointer;
-}
-
-button.tah-thinking-test-link:hover:not(:disabled) {
-	filter: brightness(1.1);
-}
-
-button.tah-thinking-test-link:focus-visible {
-	outline: 2px solid var(--interactive-accent);
-	outline-offset: 2px;
-	box-shadow: none;
-}
-
-button.tah-thinking-test-link:disabled {
-	opacity: 0.42;
-	cursor: not-allowed;
-	text-decoration: none;
-}
-
-/* 自定义供应商：模型列表与单行配置 */
-.tah-custom-models-list {
-	display: flex;
-	flex-direction: column;
-	gap: 0.35rem;
-}
-
-.tah-custom-model-row {
-	display: flex;
-	align-items: center;
-	gap: 0.6rem;
-	padding: 0.45rem 0.7rem;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	background: var(--background-primary);
-	flex-wrap: wrap;
-}
-
-/* 当前生效的自定义模型行 */
-.tah-custom-model-row-active {
-	border-left: 2px solid var(--interactive-accent);
-	background: rgba(var(--interactive-accent-rgb), 0.06);
-}
-
-.tah-custom-model-group {
-	display: flex;
-	flex-direction: column;
-	gap: 0.25rem;
-	flex: 1;
-	min-width: 7rem;
-}
-
-.tah-custom-model-label {
-	font-size: 0.75rem;
-	color: var(--text-muted);
-}
-
-.tah-custom-model-actions {
-	display: flex;
-	align-items: center;
-	gap: 0.4rem;
-	flex-shrink: 0;
-}
-
-.tah-model-test-btn {
-	padding: 0.3rem 0.85rem;
-	cursor: pointer;
+	border-radius: 4px;
 	background: var(--background-primary);
 	color: var(--text-normal);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 6px;
-	font-weight: 500;
-}
-
-.tah-model-test-btn:hover {
-	background: var(--background-modifier-hover);
-}
-
-.tah-model-del-btn {
-	border: none;
-	background: transparent;
 	cursor: pointer;
-	color: var(--text-faint);
-	font-size: 0.9rem;
-	padding: 0.3rem 0.45rem;
-	border-radius: 4px;
-	flex-shrink: 0;
-}
-
-.tah-model-del-btn:hover {
-	color: var(--text-error);
-	background: rgba(var(--text-error-rgb), 0.1);
-}
-
-/* 列表尾「手动添加」追加行：虚线一行，示意往列表里添一行草稿 */
-button.tah-add-model-btn {
-	appearance: none;
-	width: 100%;
-	padding: 0.45rem 1rem;
-	border: 1px dashed var(--background-modifier-border);
-	border-radius: 6px;
-	background: transparent;
+	font: inherit;
+	font-size: 11px;
 	box-shadow: none;
-	cursor: pointer;
-	font-size: 0.85rem;
-	color: var(--text-muted);
-	transition: all 0.15s;
 }
 
-.tah-add-model-btn:hover {
+button.tah-placeholder-chip:hover {
 	border-color: var(--interactive-accent);
-	color: var(--interactive-accent);
-	background: rgba(var(--interactive-accent-rgb), 0.05);
+}
+
+button.tah-placeholder-chip.tah-placeholder-chip:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+	box-shadow: none;
+}
+
+.tah-placeholder-chip code {
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-accent);
+}
+
+.tah-placeholder-chip span {
+	color: var(--text-muted);
+}
+
+.tah-placeholder-note {
+	grid-column: 1 / -1;
+	margin: 0;
+}
+
+.tah-hint {
+	margin: 6px 0 0;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+	.tah-settings .setting-item,
+	.tah-settings-modal .setting-item {
+		flex-wrap: wrap;
+	}
+
+	.tah-settings .setting-item-control,
+	.tah-settings-modal .setting-item-control {
+		width: 100%;
+		justify-content: flex-start;
+	}
+
+	.tah-placeholder-panel {
+		grid-template-columns: 1fr;
+	}
 }
 
 /* ===== 生成报告弹窗 ===== */
@@ -1327,91 +1192,6 @@ button.tah-range-reset-fields:disabled {
 	outline: none;
 	box-shadow: none;
 	color: var(--text-normal);
-}
-
-/* 模板配置 Tab */
-.tah-template-add-row {
-	margin: 0.5rem 0 0.75rem;
-}
-
-.tah-template-list {
-	display: flex;
-	flex-direction: column;
-	gap: 0.6rem;
-}
-
-.tah-template-item {
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 8px;
-	padding: 0.6rem 0.8rem;
-}
-
-.tah-template-item-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.5rem;
-	margin-bottom: 0.4rem;
-}
-
-.tah-template-item-name {
-	font-weight: 600;
-}
-
-.tah-template-item-actions {
-	display: flex;
-	gap: 0.4rem;
-}
-
-.tah-template-item-preview {
-	font-size: 0.8rem;
-	color: var(--text-muted);
-	white-space: pre-wrap;
-	max-height: 6rem;
-	overflow-y: auto;
-	background: var(--background-secondary);
-	border-radius: 4px;
-	padding: 0.4rem 0.5rem;
-}
-
-/* 模板编辑弹窗 */
-.tah-template-name-input {
-	width: 100%;
-	box-sizing: border-box;
-	margin-bottom: 0.5rem;
-}
-
-.tah-template-content-title {
-	margin: 0.75rem 0 0.25rem;
-}
-
-.tah-template-content-input {
-	width: 100%;
-	box-sizing: border-box;
-	resize: vertical;
-}
-
-/* 编辑模板弹窗：底部按钮组，与内容区留白，按钮等宽等高 */
-.tah-preview-actions {
-	display: flex;
-	justify-content: flex-end;
-	align-items: center;
-	gap: 0.6rem;
-	margin-top: 1.5rem;
-}
-
-.tah-preview-actions button {
-	min-width: 6.5rem;
-	height: 2.3rem;
-	padding: 0 1.2rem;
-	font-size: 0.85rem;
-	line-height: 1.4;
-	cursor: pointer;
-	border-radius: 6px;
-	box-sizing: border-box;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
 }
 
 .tah-loading,

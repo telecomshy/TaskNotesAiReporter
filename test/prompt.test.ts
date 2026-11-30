@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildReportPrompt, formatTaskLine, PLACEHOLDER_NAMES } from "../src/core/prompt";
-import { en } from "../src/i18n/en";
-import { zh } from "../src/i18n/zh";
+import { TEMPLATE_PLACEHOLDER_GROUPS } from "../src/core/templatePlaceholders";
 import { makeTask } from "./fakes/task";
 import type { StatusDefinition, TaskInfo } from "../src/types";
 
@@ -281,26 +280,15 @@ test("formatTaskLine 完整保留超长详情（不限 200 字）", () => {
 	assert.ok(!line.includes("…"), "不应出现截断省略号");
 });
 
-test("模板编辑提示与引擎占位符名单对等（双语；遗留 type 除外）", () => {
+test("模板占位符面板与引擎占位符名单对等（遗留 type 除外）", () => {
 	const supported = new Set<string>(PLACEHOLDER_NAMES);
-	const hints: Array<[string, string]> = [
-		["en", en.template.modalContentHint],
-		["zh", zh.template.modalContentHint],
-	];
+	const panelCodes = TEMPLATE_PLACEHOLDER_GROUPS.flatMap((group) =>
+		group.items.map((item) => item.code.slice(2, -2).trim().toLowerCase())
+	);
 
-	for (const [lang, hint] of hints) {
-		const mentioned = (hint.match(/\{\{[^{}]+\}\}/g) ?? []).map((token) =>
-			token.slice(2, -2).trim().toLowerCase()
-		);
+	const unknown = panelCodes.filter((name) => !supported.has(name));
+	assert.deepEqual(unknown, [], "面板提到了引擎不支持的占位符");
 
-		const unknown = mentioned.filter((name) => !supported.has(name));
-		assert.deepEqual(unknown, [], `${lang} 提示提到引擎不支持的占位符`);
-
-		const missing = PLACEHOLDER_NAMES.filter((name) => !mentioned.includes(name));
-		assert.deepEqual(
-			missing,
-			["type"],
-			`${lang} 提示漏了新占位符（遗留 type 刻意不提示）`
-		);
-	}
+	const missing = PLACEHOLDER_NAMES.filter((name) => !panelCodes.includes(name));
+	assert.deepEqual(missing, ["type"], "面板漏了引擎占位符（遗留 type 刻意不提示）");
 });

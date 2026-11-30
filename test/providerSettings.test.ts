@@ -15,6 +15,7 @@ import {
 	refreshModelCatalog,
 	applyPickedModels,
 	isModelProtected,
+	addManualModel,
 	renameModel,
 	removeModel,
 	selectActiveModel,
@@ -847,4 +848,57 @@ test("activeModelInfo 门面：选择当前模型后读面跟着变；与 resolv
 	assert.equal(info.model, "b");
 	assert.equal(info.display.state, "builtin", "未配置凭据也照样给出呈现信息");
 	assert.equal(facade.resolveActive().ok, false, "生成期解析仍要求凭据");
+});
+
+// ===== 手动添加模型（#120） =====
+
+test("addManualModel 预设：追加启用集与模型清单，不建 customModels，不改当前模型", () => {
+	const p = provider({ id: "p", models: ["a"], modelCatalog: ["a"] });
+	const s = state({ providers: [p], activeProviderId: "p", activeModel: "a" });
+
+	addManualModel(s, "p", " b ", { maxTokens: 999 });
+
+	assert.deepEqual(enabledModels(p), ["a", "b"], "去空白后追加");
+	assert.deepEqual(p.modelCatalog, ["a", "b"], "清单一并同步，下一次读取不会误标已失效");
+	assert.equal(p.customModels, undefined, "预设不创建模型行");
+	assert.equal(s.activeModel, "a", "不自动改当前模型");
+	assert.equal(s.activeProviderId, "p");
+});
+
+test("addManualModel 预设：重复 ID 不重复追加", () => {
+	const p = provider({ id: "p", models: ["a"], modelCatalog: ["a"] });
+	const s = state({ providers: [p] });
+
+	addManualModel(s, "p", "a");
+	addManualModel(s, "p", " a ");
+
+	assert.deepEqual(enabledModels(p), ["a"]);
+	assert.deepEqual(p.modelCatalog, ["a"]);
+});
+
+test("addManualModel 自定义：新增一行并写入可选参数；同一模型 ID 去重", () => {
+	const p = provider({
+		id: "c",
+		type: "custom",
+		customModels: [],
+	});
+	const s = state({ providers: [p], activeProviderId: "c", activeModel: "" });
+
+	addManualModel(s, "c", "m1", { contextLength: 204800, maxTokens: 65535 });
+	addManualModel(s, "c", "m1", { contextLength: 1 });
+
+	assert.equal(p.customModels?.length, 1);
+	assert.equal(p.customModels?.[0].modelId, "m1");
+	assert.equal(p.customModels?.[0].contextLength, 204800);
+	assert.equal(p.customModels?.[0].maxTokens, 65535);
+	assert.equal(s.activeModel, "", "不自动改当前模型");
+});
+
+test("addManualModel：空模型 ID 无操作", () => {
+	const p = provider({ id: "c", type: "custom", customModels: [] });
+	const s = state({ providers: [p] });
+
+	addManualModel(s, "c", "   ");
+
+	assert.deepEqual(p.customModels, []);
 });

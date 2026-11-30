@@ -33,6 +33,7 @@ import {
 	coerceUiLanguage,
 	coerceWeekStartsOnMonday,
 } from "./values";
+import { uniquifyProviderNames } from "./providerNames";
 
 export type { TaskNotesAIHelperSettings } from "../types";
 
@@ -209,6 +210,9 @@ export function normalizeSettings(raw: unknown): NormalizedSettings {
 		// #87 迁移：旧版单模型路径无「模型清单」可考，清单初值＝启用集（存量模型并入清单）。
 		for (const p of settings.providers) initializeModelCatalog(p, undefined);
 	}
+
+	// 供应商名称唯一化（#120）：按出现顺序归一重名；只改内存副本，不因此强制落盘。
+	uniquifyProviderNames(settings.providers);
 
 	// 选用的供应商与模型
 	if (typeof data.activeProviderId === "string") {

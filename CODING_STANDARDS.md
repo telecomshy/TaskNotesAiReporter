@@ -28,10 +28,10 @@ Rules a reviewer applies to the diff:
   pattern, and don't "fix" the `obsidianmd/prefer-window-timers` exemption in
   `eslint.config.mjs`.
 - `src/settings/index.ts` opts out of
-  `obsidianmd/settings-tab/prefer-setting-definitions`: the settings UI is fully
-  custom (tab bar, provider cards, secret controls, template modal), so the
-  declarative settings API doesn't apply yet. The `eslint.config.mjs` exemption
-  holds until that UI is redesigned.
+  `obsidianmd/settings-tab/prefer-setting-definitions`: the settings UI is still
+  custom (tab bar, secret controls, provider / template modals) even though the
+  rows are native `Setting`s, so the declarative settings API doesn't apply yet.
+  The `eslint.config.mjs` exemption holds until that UI is redesigned.
 - Line endings: `core.autocrlf = true`, so CRLF in the working tree is normal and
   normalises to LF in the repo. Don't flag it.
 
@@ -45,7 +45,7 @@ Rules a reviewer applies to the diff:
   it with an explicit
   `button.<class>.<class>:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }`
   so keyboard focus stays visible (existing idiom:
-  `button.tah-thinking-switch.tah-thinking-switch:focus-visible`).
+  `button.tah-link-btn.tah-link-btn:focus-visible`).
 - There are no visual tests; interaction wiring is covered by FakeEl feature tests
   (ADR-0036). A UI change is done only after manual acceptance of hover,
   focus-visible, selected/expanded, disabled, and the state after a filter or tab

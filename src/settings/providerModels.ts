@@ -97,6 +97,23 @@ export function modelRows(provider: ModelProvider): ModelRowView[] {
 	}));
 }
 
+/**
+ * 同一供应商下是否已有该模型 ID（#120）：预设看启用集，自定义看模型行；
+ * `exceptRowId` 用于编辑行时排除自己。空白 ID 不算命中。
+ */
+export function providerHasModelId(
+	provider: ModelProvider,
+	modelId: string,
+	exceptRowId?: string
+): boolean {
+	const id = modelId.trim();
+	if (id === "") return false;
+	if (provider.type !== "custom") return enabledModels(provider).includes(id);
+	return (provider.customModels ?? []).some(
+		(row) => row.id !== exceptRowId && row.modelId.trim() === id
+	);
+}
+
 // ===== 写面（存储级原语；行编辑按 rowId） =====
 
 /**
@@ -144,6 +161,34 @@ export function addDraftRow(provider: ModelProvider): void {
 	if (provider.type !== "custom") return;
 	if (!provider.customModels) provider.customModels = [];
 	provider.customModels.push({ id: makeId("mc"), modelId: "" });
+}
+
+/**
+ * 手动添加一个模型 ID（#120）：
+ * - 预设：去重后追加到启用集，并追加到「模型清单」（下一次读取不会被误标「已失效」）；
+ *   不创建 `customModels` 行，也不自动改「当前模型」。
+ * - 自定义：追加一条模型行（可带上下文 / 最大输出参数）；同一供应商下模型 ID 去重。
+ * 空模型 ID 无操作（空白行仍是编辑中的草稿）。
+ */
+export function addManualModelRow(
+	provider: ModelProvider,
+	modelId: string,
+	params: ModelParams = {}
+): void {
+	const id = modelId.trim();
+	if (id === "") return;
+	if (provider.type === "custom") {
+		if (!provider.customModels) provider.customModels = [];
+		if (provider.customModels.some((row) => row.modelId.trim() === id)) return;
+		const row: ModelConfig = { id: makeId("mc"), modelId: id };
+		if (params.contextLength !== undefined) row.contextLength = params.contextLength;
+		if (params.maxTokens !== undefined) row.maxTokens = params.maxTokens;
+		provider.customModels.push(row);
+		return;
+	}
+	if (!provider.models.includes(id)) provider.models.push(id);
+	if (!provider.modelCatalog) provider.modelCatalog = [];
+	if (!provider.modelCatalog.includes(id)) provider.modelCatalog.push(id);
 }
 
 /**

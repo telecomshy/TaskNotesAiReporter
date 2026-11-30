@@ -11,9 +11,11 @@ import type TaskNotesAIHelperPlugin from "../../main";
 import { renderModelTab } from "./modelTab";
 import { renderGeneralTab } from "./generalTab";
 import { renderTemplateTab } from "./templateTab";
-import type { ModelTabViewState } from "./providerCard";
 
 type TabName = "model" | "general" | "template";
+
+/** README 的配置说明章节（文档链接目标）。 */
+const DOCS_URL = "https://github.com/telecomshy/TaskNotesAiReporter#setup";
 
 export class TaskNotesAIHelperSettingTab extends PluginSettingTab {
 	private currentTab: TabName = "model";
@@ -35,7 +37,7 @@ export class TaskNotesAIHelperSettingTab extends PluginSettingTab {
 		containerEl.empty();
 		containerEl.addClass("tah-settings");
 
-		// Tab 栏
+		// Tab 栏（TaskNotes 风格的中性胶囊；文档链接靠右）
 		const tabBar = containerEl.createDiv({ cls: "tah-tab-bar" });
 		const modelTabBtn = tabBar.createEl("button", { text: this.plugin.t("settings.tabModel") });
 		const templateTabBtn = tabBar.createEl("button", {
@@ -47,23 +49,22 @@ export class TaskNotesAIHelperSettingTab extends PluginSettingTab {
 		modelTabBtn.addClass("tah-tab-btn");
 		templateTabBtn.addClass("tah-tab-btn");
 		generalTabBtn.addClass("tah-tab-btn");
+		const docsLink = tabBar.createEl("a", {
+			cls: "tah-docs-link",
+			text: `${this.plugin.t("settings.docs")} ↗`,
+			attr: { href: DOCS_URL, target: "_blank", rel: "noopener" },
+		});
 
 		const content = containerEl.createDiv({ cls: "tah-tab-content" });
-
-		// 「模型配置」Tab 的展开态账本（#100 step 1）：display 期内跨多次 refresh 重绘存活，
-		// 重开设置页即归零。
-		const viewState: ModelTabViewState = {
-			expandedProviders: new Set(),
-			expandedTags: new Set(),
-		};
 
 		const refresh = () => {
 			// 先退订旧顶卡（#108），再清空重建：旧宿主的回调不许落到已丢弃的 DOM。
 			this.disposeModelTab();
-			// 语言可能已切换：同步 Tab 文案
+			// 语言可能已切换：同步 Tab 文案与文档链接
 			modelTabBtn.setText(this.plugin.t("settings.tabModel"));
 			templateTabBtn.setText(this.plugin.t("settings.tabTemplate"));
 			generalTabBtn.setText(this.plugin.t("settings.tabGeneral"));
+			docsLink.setText(`${this.plugin.t("settings.docs")} ↗`);
 
 			modelTabBtn.toggleClass("tah-tab-active", this.currentTab === "model");
 			generalTabBtn.toggleClass("tah-tab-active", this.currentTab === "general");
@@ -78,7 +79,6 @@ export class TaskNotesAIHelperSettingTab extends PluginSettingTab {
 					providers: this.plugin.providers,
 					t: this.plugin.t,
 					refresh,
-					viewState,
 				});
 			} else if (this.currentTab === "template") {
 				renderTemplateTab(content, {

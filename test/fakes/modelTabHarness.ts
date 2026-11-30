@@ -51,7 +51,6 @@ export function renderModelTabHarness(options: ModelTabHarnessOptions): ModelTab
 		providers,
 		t: createTranslator(BUNDLES.zh),
 		refresh: () => {},
-		viewState: { expandedProviders: new Set(), expandedTags: new Set() },
 	};
 
 	const root = new FakeEl("div");

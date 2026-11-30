@@ -87,7 +87,7 @@ function totalTrackedMinutes(tasks: readonly TaskInfo[]): number {
 /**
  * 引擎支持的占位符名单（键统一小写，替换时大小写不敏感）。
  * 加占位符 = 此处加名字 + 取值表加一项（`Record<PlaceholderName, string>` 会逼齐）
- * + 双语 `template.modalContentHint` 补一句；提示与名单的对等由 test/prompt.test.ts 兜底。
+ * + `core/templatePlaceholders` 面板补一项；面板与名单的对等由 test/prompt.test.ts 兜底。
  * `type` 是遗留兼容占位符（ADR-0009），**刻意不**出现在提示里。
  */
 export const PLACEHOLDER_NAMES = [

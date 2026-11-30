@@ -10,12 +10,17 @@ import { Modal, Notice, type App } from "obsidian";
 import type { ModelProvider } from "../types";
 import type { Translator } from "../i18n";
 import { enabledModels, isModelStale, pickerRows } from "./providerModels";
-import type { ProviderSettings } from "./providerSettings";
+
+/** 挑选对话框需要的供应商命令（ProviderSettings 结构上满足；草稿供应商用本地适配器）。 */
+export interface ModelPickerCommands {
+	isModelProtected(providerId: string, model: string): boolean;
+	applyPickedModels(providerId: string, picked: string[]): void;
+}
 
 /** 挑选对话框的依赖面：供应商命令 + 弹窗所需的 app。 */
 export interface ModelPickerContext {
 	app: App;
-	providers: ProviderSettings;
+	providers: ModelPickerCommands;
 	t: Translator;
 	refresh: () => void;
 }
@@ -51,11 +56,11 @@ class ModelPickerModal extends Modal {
 
 		const actions = this.contentEl.createDiv({ cls: "tah-model-picker-actions" });
 		const selectAllBtn = actions.createEl("button", { text: t("model.pickerSelectAll") });
-		selectAllBtn.addClass("tah-auth-btn");
+		selectAllBtn.addClass("tah-picker-btn");
 		selectAllBtn.addClass("tah-model-picker-select-all");
 		selectAllBtn.addEventListener("click", () => this.setCheckedAll(true));
 		const selectNoneBtn = actions.createEl("button", { text: t("model.pickerSelectNone") });
-		selectNoneBtn.addClass("tah-auth-btn");
+		selectNoneBtn.addClass("tah-picker-btn");
 		selectNoneBtn.addClass("tah-model-picker-select-none");
 		selectNoneBtn.addEventListener("click", () => this.setCheckedAll(false));
 
@@ -64,7 +69,7 @@ class ModelPickerModal extends Modal {
 
 		const footer = this.contentEl.createDiv({ cls: "tah-modal-footer" });
 		const cancelBtn = footer.createEl("button", { text: t("model.pickerCancel") });
-		cancelBtn.addClass("tah-auth-btn");
+		cancelBtn.addClass("tah-picker-btn");
 		cancelBtn.addClass("tah-model-picker-cancel");
 		cancelBtn.addEventListener("click", () => this.close());
 		const confirmBtn = footer.createEl("button", { text: t("model.pickerConfirm") });

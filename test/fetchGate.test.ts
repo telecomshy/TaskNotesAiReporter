@@ -1,8 +1,9 @@
 /**
- * 回归（#90）：「获取模型列表」的手动按钮是获取模型的唯一入口——
+ * 回归（#90 / #120）：「获取模型列表」的手动按钮是获取模型的唯一入口——
  * 打开设置页 / 密钥变更不再有任何自动拉取；未配置（密钥名为空）的预设供应商无启用模型。
  *
- * 用真实 renderModelTab + 真实点击 / 密钥变更处理函数驱动，网络层用 obsidian-stub 记录。
+ * #120 起密钥与「获取模型列表」都在供应商弹窗里：测试先点供应商行的「编辑」，
+ * 再驱动弹窗内的接线。网络层用 obsidian-stub 记录。
  * 运行：node --import tsx --import ./test/fakes/obsidian-shim.mjs --test test/fetchGate.test.ts
  */
 
@@ -52,14 +53,36 @@ async function flush(): Promise<void> {
 	await new Promise((resolve) => setTimeout(resolve, 5));
 }
 
-function fetchButton(root: FakeEl): FakeEl {
-	const btn = root.querySelector(".tah-fetch-models-btn");
-	assert.ok(btn, "未找到「获取模型列表」按钮");
+/** 最后打开的 Modal（供应商弹窗）。 */
+function lastModal(): Modal {
+	const modal = Modal.opened[Modal.opened.length - 1];
+	assert.ok(modal, "应打开供应商弹窗");
+	return modal;
+}
+
+/** 打开唯一供应商的编辑弹窗。 */
+function openProviderEditor(root: FakeEl): Modal {
+	const edit = root.querySelector(".tah-edit-provider-btn");
+	assert.ok(edit, "供应商行应有编辑按钮");
+	edit.fire("click");
+	return lastModal();
+}
+
+function fetchButton(modal: Modal): FakeEl {
+	const btn = modal.contentEl.querySelector(".tah-fetch-models-btn");
+	assert.ok(btn, "弹窗内应有「获取模型列表」按钮");
 	return btn;
 }
 
-function modelTagTexts(root: FakeEl): string[] {
-	return root.querySelectorAll(".tah-model-tag").map((el) => el.children[0]?.text ?? "");
+/** 供应商弹窗内的模型行名称。 */
+function modelRowTexts(modal: Modal): string[] {
+	return modal.contentEl
+		.querySelectorAll(".tah-provider-model-row")
+		.map((row) => row.querySelector(".setting-item-name")?.text ?? "");
+}
+
+function pickerOpened(): boolean {
+	return Modal.opened.some((modal) => modal.modalEl.hasClass("tah-model-picker"));
 }
 
 function resetFakes(): void {
@@ -88,8 +111,9 @@ test("打开设置页（渲染）不自动拉取：任何密钥状态下网络�
 });
 
 test("密钥变更不自动拉取：改选 / 清空密钥名均不发起请求", async () => {
-	makeHarness({ name: "未配置", secretId: "", secrets: { [SECRET_NAME]: "sk-live" } });
+	const h = makeHarness({ name: "未配置", secretId: "", secrets: { [SECRET_NAME]: "sk-live" } });
 	await flush();
+	openProviderEditor(h.root);
 	const secret = SecretComponent.instances[SecretComponent.instances.length - 1];
 	assert.ok(secret, "未找到密钥控件");
 
@@ -107,7 +131,8 @@ test("密钥变更不自动拉取：改选 / 清空密钥名均不发起请求",
 test("手动按钮把结局映射为提示：未配置时零请求", async () => {
 	const h = makeHarness({ name: "未配置", secretId: "", secrets: {} });
 	await flush();
-	fetchButton(h.root).fire("click");
+	const modal = openProviderEditor(h.root);
+	fetchButton(modal).fire("click");
 	await flush();
 	assert.ok(notices.includes("请先选择 API 密钥"), `实际提示：${JSON.stringify(notices)}`);
 	assert.equal(requests.length, 0);
@@ -117,25 +142,27 @@ test("手动按钮把结局映射为挑选框：成功时一条请求并弹框",
 	resetRequests({ status: 200, json: { data: MODELS.map((id) => ({ id })) } });
 	const h = makeHarness({ name: "齐备", secretId: SECRET_NAME, secrets: { [SECRET_NAME]: "sk-live" } });
 	await flush();
-	fetchButton(h.root).fire("click");
+	const modal = openProviderEditor(h.root);
+	fetchButton(modal).fire("click");
 	await flush();
 	assert.equal(requests.length, 1);
 	assert.equal(requests[0].url, `${BASE_URL}/models`);
 	assert.equal(requests[0].headers.Authorization, "Bearer sk-live");
-	assert.equal(Modal.opened.length, 1, "手动拉取成功后弹出挑选对话框");
+	assert.ok(pickerOpened(), "手动拉取成功后弹出挑选对话框");
 });
 
-// ===== 供应商卡片模型标签仅展示（#91）：选择唯一入口是「选择模型」下拉 =====
+// ===== 供应商行的模型行仅展示（#91）：选择唯一入口是「选择模型」下拉 =====
 
-test("点击供应商卡片的模型标签不改「当前模型」（仅做列表展示）", async () => {
+test("点击供应商弹窗里的模型行不改「当前模型」（仅做列表展示）", async () => {
 	const h = makeHarness({ name: "已配置", secretId: SECRET_NAME, secrets: { [SECRET_NAME]: "sk-live" } });
 	await flush();
-	const tag = h.root.querySelector(".tah-model-tag");
-	assert.ok(tag, "应有模型标签");
-	tag.fire("click");
+	const modal = openProviderEditor(h.root);
+	const row = modal.contentEl.querySelector(".tah-provider-model-row");
+	assert.ok(row, "应有模型行");
+	row.fire("click");
 	await flush();
-	assert.equal(h.state.activeModel, "", "点击标签不应选中模型");
-	assert.equal(h.state.activeProviderId, PROVIDER_ID, "「当前模型」的供应商不应被标签点击改动");
+	assert.equal(h.state.activeModel, "", "点击模型行不应选中模型");
+	assert.equal(h.state.activeProviderId, PROVIDER_ID, "「当前模型」的供应商不应被模型行点击改动");
 });
 
 test("「选择模型」下拉是选择的唯一入口：change 即选中", async () => {
@@ -154,11 +181,12 @@ test("模型列表为空（如 Kimi For Coding 密钥）：提示「密钥下无
 	resetRequests({ status: 200, json: { object: "list", data: [] } });
 	const h = makeHarness({ name: "齐备", secretId: SECRET_NAME, secrets: { [SECRET_NAME]: "sk-coding" } });
 	await flush();
-	fetchButton(h.root).fire("click");
+	const modal = openProviderEditor(h.root);
+	fetchButton(modal).fire("click");
 	await flush();
 
 	assert.equal(requests.length, 1);
-	assert.equal(Modal.opened.length, 0, "空列表不弹挑选框");
+	assert.equal(pickerOpened(), false, "空列表不弹挑选框");
 	assert.ok(
 		notices.some((n) => n.includes("没有可用模型") && n.includes("Kimi")),
 		`应提示「该密钥下没有可用模型」并带供应商名，实际：${JSON.stringify(notices)}`
@@ -168,8 +196,6 @@ test("模型列表为空（如 Kimi For Coding 密钥）：提示「密钥下无
 // ===== 失败提示（#116）：404 分类由流程给出，视图只按结局映射 =====
 
 test("404 的视图呈现：自定义 Anthropic 追加手填兜底，Anthropic 预设只报失败", async () => {
-	// 判定边界在流程（#116）；视图只按结局映射。预设卡片没有「+ 手动添加模型 ID」入口，
-	// 因此它的 404 必须落回普通 failed（AC2）——两条用例共用同一次点击接线。
 	const cases = [
 		{
 			name: "自定义 Anthropic 供应商",
@@ -203,11 +229,12 @@ test("404 的视图呈现：自定义 Anthropic 追加手填兜底，Anthropic �
 			providerOverrides: testCase.providerOverrides,
 		});
 		await flush();
-		fetchButton(h.root).fire("click");
+		const modal = openProviderEditor(h.root);
+		fetchButton(modal).fire("click");
 		await flush();
 
 		assert.equal(requests.length, 1, `${testCase.name}：一次拉取请求`);
-		assert.equal(Modal.opened.length, 0, `${testCase.name}：失败不弹挑选框`);
+		assert.equal(pickerOpened(), false, `${testCase.name}：失败不弹挑选框`);
 		const notice = notices[notices.length - 1] ?? "";
 		assert.ok(notice.includes("获取失败"), `${testCase.name}：应含失败详情，实际：${JSON.stringify(notices)}`);
 		assert.equal(
@@ -220,16 +247,17 @@ test("404 的视图呈现：自定义 Anthropic 追加手填兜底，Anthropic �
 
 // ===== 未配置 ⇒ 无启用模型（清空联动在 UI 层可见） =====
 
-test("清空密钥名：卡片立即不再显示启用模型", async () => {
+test("清空密钥名：弹窗内立即不再显示启用模型", async () => {
 	const h = makeHarness({ name: "已配置", secretId: SECRET_NAME, secrets: { [SECRET_NAME]: "sk-live" } });
 	await flush();
-	assert.equal(modelTagTexts(h.root).length, 2, "已配置时显示启用模型（前 2 个 + 折叠）");
+	const modal = openProviderEditor(h.root);
+	assert.equal(modelRowTexts(modal).length, MODELS.length, "已配置时显示启用模型");
 
 	const secret = SecretComponent.instances[SecretComponent.instances.length - 1];
 	assert.ok(secret, "未找到密钥控件");
 	secret.trigger("");
 	await flush();
 
-	assert.deepEqual(modelTagTexts(h.root), [], "清空密钥名后应无启用模型");
+	assert.deepEqual(modelRowTexts(modal), [], "清空密钥名后应无启用模型");
 	assert.deepEqual(h.provider.models, [], "启用集被清空");
 });

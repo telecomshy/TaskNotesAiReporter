@@ -30,6 +30,7 @@ import {
 import { resolveSecretValue } from "./secrets";
 import {
 	addDraftRow,
+	addManualModelRow,
 	enabledModels,
 	modelParams,
 	modelRows,
@@ -40,11 +41,14 @@ import {
 	setRowParams,
 	type ModelParams,
 } from "./providerModels";
+import {
+	DEFAULT_CUSTOM_PROVIDER_NAME,
+	isProviderNameTaken,
+} from "./providerNames";
 import { coerceModelIds, makeId } from "./values";
 import type { SettingsOwner } from "./owner";
 
-/** 新自定义供应商的默认名称：作为持久化数据，保持语言无关。 */
-export const DEFAULT_CUSTOM_PROVIDER_NAME = "自定义供应商";
+export { DEFAULT_CUSTOM_PROVIDER_NAME } from "./providerNames";
 
 /** 供应商配置的可变切片：命令只在这一片上做转移。 */
 export interface ProviderState {
@@ -142,11 +146,13 @@ export function removeProvider(state: ProviderState, providerId: string): Provid
 	return state;
 }
 
-/** 设置供应商显示名；纯空白回退默认名。 */
+/** 设置供应商显示名；纯空白回退默认名；与已有名称重复时无操作（大小写不敏感）。 */
 export function setProviderName(state: ProviderState, providerId: string, name: string): ProviderState {
 	const provider = findProvider(state, providerId);
 	if (!provider) return state;
-	provider.name = name.trim() || DEFAULT_CUSTOM_PROVIDER_NAME;
+	const next = name.trim() || DEFAULT_CUSTOM_PROVIDER_NAME;
+	if (isProviderNameTaken(state.providers, next, providerId)) return state;
+	provider.name = next;
 	return state;
 }
 
@@ -270,6 +276,22 @@ export function addModel(state: ProviderState, providerId: string): ProviderStat
 	const provider = findProvider(state, providerId);
 	if (!provider) return state;
 	addDraftRow(provider);
+	return state;
+}
+
+/**
+ * 手动添加一个模型 ID（#120）：预设写启用集 + 清单，自定义新增模型行。
+ * 不自动改「当前模型」；去重与清单同步委托 ./providerModels 的 `addManualModelRow`。
+ */
+export function addManualModel(
+	state: ProviderState,
+	providerId: string,
+	modelId: string,
+	params: ModelParams = {}
+): ProviderState {
+	const provider = findProvider(state, providerId);
+	if (!provider) return state;
+	addManualModelRow(provider, modelId, params);
 	return state;
 }
 
@@ -525,6 +547,8 @@ export interface ProviderSettings {
 	/** 「当前模型」是否受保护（不可被移除，需先切换模型；#87）。 */
 	isModelProtected(providerId: string, model: string): boolean;
 	addModel(providerId: string): void;
+	/** 手动添加一个模型 ID（#120）：预设写启用集 + 清单；自定义新增模型行。 */
+	addManualModel(providerId: string, modelId: string, params?: ModelParams): void;
 	renameModel(providerId: string, modelConfigId: string, newModelId: string): void;
 	setModelParams(providerId: string, modelConfigId: string, params: ModelParams): void;
 	removeModel(providerId: string, modelConfigId: string): void;
@@ -561,6 +585,7 @@ const COMMAND_KINDS: Record<ProviderCommandKey, ProviderChangeKind> = {
 	refreshModelCatalog: "layout",
 	applyPickedModels: "layout",
 	addModel: "selectable",
+	addManualModel: "selectable",
 	renameModel: "selectable",
 	setModelParams: "quiet",
 	removeModel: "selectable",
@@ -611,6 +636,8 @@ export function createProviderSettings(deps: ProviderSettingsDeps): ProviderSett
 		isModelProtected: (providerId, model) =>
 			isModelProtected(owner.get(), providerId, model),
 		addModel: (providerId) => run("addModel", (s) => addModel(s, providerId)),
+		addManualModel: (providerId, modelId, params) =>
+			run("addManualModel", (s) => addManualModel(s, providerId, modelId, params)),
 		renameModel: (providerId, modelConfigId, newModelId) =>
 			run("renameModel", (s) => renameModel(s, providerId, modelConfigId, newModelId)),
 		setModelParams: (providerId, modelConfigId, params) =>

@@ -1,8 +1,8 @@
 /**
- * 卡级 view-model 表驱动测试（#100 step 2）：preset / custom × configured × count 0/3 ×
- * stale × active × draft 行 × orphan 三态（命中 / 不在 options / 无当前模型不算）×
- * 无 selectable 供应商。纯函数（无 DOM、无 obsidian）：直接构造 ModelProvider 与
- * ProviderStateRead，断言投影全量形状（deepEqual，多余字段即失败）。
+ * 「模型配置」Tab 的纯投影测试（#100 / #120）：
+ * 供应商行的名称 / 状态 / 计数 / 可删除，以及当前模型下拉的分组、孤儿三态、stale 后缀。
+ * 纯函数（无 DOM、无 obsidian）：直接构造 ModelProvider 与 ProviderStateRead，断言全量形状
+ * （deepEqual，多余字段即失败）。
  *
  * 运行：node --import tsx --import ./test/fakes/obsidian-shim.mjs --test test/modelTabModel.test.ts
  */
@@ -12,9 +12,8 @@ import assert from "node:assert/strict";
 import type { ModelProvider } from "../src/types";
 import {
 	activeModelCardModel,
-	providerCardModel,
-	type CustomCardModel,
-	type PresetCardModel,
+	providerRowModel,
+	type ProviderRowModel,
 } from "../src/settings/modelTabModel";
 import { activeModelInfo } from "../src/settings/providerSettings";
 import { BUNDLES, createTranslator } from "../src/i18n";
@@ -55,191 +54,87 @@ function custom(overrides: Partial<ModelProvider> = {}): ModelProvider {
 	};
 }
 
-// ===== 供应商卡投影：头部三件套 + count 显隐规则 + 行 flag 表 =====
+// ===== 供应商行投影 =====
 
-interface CardCase {
+interface RowCase {
 	name: string;
 	provider: ModelProvider;
-	activeProviderId: string;
-	activeModel: string;
-	expected: PresetCardModel | CustomCardModel;
+	expected: ProviderRowModel;
 }
 
-const cardCases: CardCase[] = [
+const rowCases: RowCase[] = [
 	{
-		name: "preset：已配置 + count 3 显示 + 当前模型高亮",
+		name: "preset：已配置 + 计数 3",
 		provider: preset(),
-		activeProviderId: "p1",
-		activeModel: "kimi-latest",
 		expected: {
-			kind: "preset",
 			name: "Kimi（月之暗面）",
 			configured: true,
 			deletable: false,
-			count: { show: true, value: 3 },
-			entries: [
-				{ modelId: "kimi-latest", stale: false, active: true },
-				{ modelId: "moonshot-v1-8k", stale: false, active: false },
-				{ modelId: "moonshot-v1-32k", stale: false, active: false },
-			],
+			count: 3,
 		},
 	},
 	{
-		name: "preset：未配置不显示计数（显隐规则：预设须已配置）",
+		name: "preset：未配置仍带计数（状态行如实显示模型数）",
 		provider: preset({ apiKeySecretId: "" }),
-		activeProviderId: "p1",
-		activeModel: "",
 		expected: {
-			kind: "preset",
 			name: "Kimi（月之暗面）",
 			configured: false,
 			deletable: false,
-			count: { show: false, value: 3 },
-			entries: [
-				{ modelId: "kimi-latest", stale: false, active: false },
-				{ modelId: "moonshot-v1-8k", stale: false, active: false },
-				{ modelId: "moonshot-v1-32k", stale: false, active: false },
-			],
+			count: 3,
 		},
 	},
 	{
 		name: "preset：count 0（未拉取）",
 		provider: preset({ models: [], modelCatalog: [] }),
-		activeProviderId: "p1",
-		activeModel: "",
 		expected: {
-			kind: "preset",
 			name: "Kimi（月之暗面）",
 			configured: true,
 			deletable: false,
-			count: { show: false, value: 0 },
-			entries: [],
+			count: 0,
 		},
 	},
 	{
-		name: "preset：拉取到空清单 → 全部标「已失效」（#92 空表照实记账）",
-		provider: preset({ modelCatalog: [] }),
-		activeProviderId: "p1",
-		activeModel: "",
-		expected: {
-			kind: "preset",
-			name: "Kimi（月之暗面）",
-			configured: true,
-			deletable: false,
-			count: { show: true, value: 3 },
-			entries: [
-				{ modelId: "kimi-latest", stale: true, active: false },
-				{ modelId: "moonshot-v1-8k", stale: true, active: false },
-				{ modelId: "moonshot-v1-32k", stale: true, active: false },
-			],
-		},
-	},
-	{
-		name: "custom：已配置 + count 2 + 行参数 + 当前模型行高亮",
+		name: "custom：已配置 + 计数 2 + 可删除",
 		provider: custom(),
-		activeProviderId: "c1",
-		activeModel: "gpt-x",
 		expected: {
-			kind: "custom",
 			name: "自定义供应商",
 			configured: true,
 			deletable: true,
-			count: { show: true, value: 2 },
-			rows: [
-				{
-					rowId: "mc1",
-					modelId: "gpt-x",
-					params: { contextLength: 204800, maxTokens: 65535 },
-					stale: false,
-					active: true,
-					draft: false,
-				},
-				{ rowId: "mc2", modelId: "gpt-y", params: {}, stale: false, active: false, draft: false },
-			],
+			count: 2,
 		},
 	},
 	{
-		name: "custom：空白草稿行 draft＝true 且不算「当前模型」、不入计数",
+		name: "custom：空白草稿行不入计数",
 		provider: custom({
 			customModels: [{ id: "mc0", modelId: "" }, { id: "mc1", modelId: "gpt-x" }],
 			modelCatalog: ["gpt-x"],
 		}),
-		activeProviderId: "c1",
-		activeModel: "",
 		expected: {
-			kind: "custom",
 			name: "自定义供应商",
 			configured: true,
 			deletable: true,
-			count: { show: true, value: 1 },
-			rows: [
-				{ rowId: "mc0", modelId: "", params: {}, stale: false, active: false, draft: true },
-				{ rowId: "mc1", modelId: "gpt-x", params: {}, stale: false, active: false, draft: false },
-			],
+			count: 1,
 		},
 	},
 	{
-		name: "custom：全部草稿 → 未配置（无启用模型）且 count 0 隐藏",
-		provider: custom({ customModels: [{ id: "mc0", modelId: "" }], modelCatalog: [] }),
-		activeProviderId: "c1",
-		activeModel: "",
-		expected: {
-			kind: "custom",
-			name: "自定义供应商",
-			configured: false,
-			deletable: true,
-			count: { show: false, value: 0 },
-			rows: [{ rowId: "mc0", modelId: "", params: {}, stale: false, active: false, draft: true }],
-		},
-	},
-	{
-		name: "custom：清单为空 → 手工模型行不标「已失效」（#109）",
-		provider: custom({ modelCatalog: [] }),
-		activeProviderId: "c1",
-		activeModel: "",
-		expected: {
-			kind: "custom",
-			name: "自定义供应商",
-			configured: true,
-			deletable: true,
-			count: { show: true, value: 2 },
-			rows: [
-				{ rowId: "mc1", modelId: "gpt-x", params: { contextLength: 204800, maxTokens: 65535 }, stale: false, active: false, draft: false },
-				{ rowId: "mc2", modelId: "gpt-y", params: {}, stale: false, active: false, draft: false },
-			],
-		},
-	},
-	{
-		name: "custom：地址为空 → 未配置，但计数仍显示（custom 恒可显示）",
+		name: "custom：地址为空 → 未配置，但计数照常",
 		provider: custom({ baseUrl: "" }),
-		activeProviderId: "c1",
-		activeModel: "",
 		expected: {
-			kind: "custom",
 			name: "自定义供应商",
 			configured: false,
 			deletable: true,
-			count: { show: true, value: 2 },
-			rows: [
-				{ rowId: "mc1", modelId: "gpt-x", params: { contextLength: 204800, maxTokens: 65535 }, stale: false, active: false, draft: false },
-				{ rowId: "mc2", modelId: "gpt-y", params: {}, stale: false, active: false, draft: false },
-			],
+			count: 2,
 		},
 	},
 ];
 
-for (const c of cardCases) {
-	test(`providerCardModel：${c.name}`, () => {
-		const info = activeModelInfo({
-			providers: [c.provider],
-			activeProviderId: c.activeProviderId,
-			activeModel: c.activeModel,
-		});
-		assert.deepEqual(providerCardModel(c.provider, info, t), c.expected);
+for (const c of rowCases) {
+	test(`providerRowModel：${c.name}`, () => {
+		assert.deepEqual(providerRowModel(c.provider, t), c.expected);
 	});
 }
 
-test("providerCardModel：Anthropic 预设显示名按界面语言本地化（#105）", () => {
+test("providerRowModel：Anthropic 预设显示名按界面语言本地化（#105）", () => {
 	// 持久化名保持语言无关；展示名走双语登记（未登记的预设不擅自改写）。
 	const p = preset({
 		id: "anthropic",
@@ -249,11 +144,9 @@ test("providerCardModel：Anthropic 预设显示名按界面语言本地化（#1
 		models: ["claude-sonnet-4-6"],
 		modelCatalog: ["claude-sonnet-4-6"],
 	});
-	const state = { providers: [p], activeProviderId: "anthropic", activeModel: "" };
-	const info = activeModelInfo(state);
-	assert.equal(providerCardModel(p, info, t).name, "Anthropic（Claude）", "中文界面");
+	assert.equal(providerRowModel(p, t).name, "Anthropic（Claude）", "中文界面");
 	assert.equal(
-		providerCardModel(p, info, createTranslator(BUNDLES.en)).name,
+		providerRowModel(p, createTranslator(BUNDLES.en)).name,
 		"Anthropic (Claude)",
 		"英文界面"
 	);
@@ -297,7 +190,7 @@ test("activeModelCardModel：按 selectable 供应商分组，stale 选项带「
 	]);
 	assert.equal(model.selected, "a::kimi-latest");
 	assert.equal(model.orphan, false, "已失效模型仍在选项里（保留可选，AC6），不算孤儿");
-	assert.equal(model.info, info, "info 原样携带（同一引用，思考组合留给候选 4）");
+	assert.equal(model.info, info, "info 原样携带（同一引用）");
 });
 
 test("activeModelCardModel：孤儿三态——命中 / 不在 options / 无当前模型不算", () => {
