@@ -521,6 +521,21 @@ button.tah-placeholder-toggle.tah-placeholder-toggle:focus-visible {
 	box-shadow: none;
 }
 
+.tah-placeholder-toggle-icon {
+	display: inline-flex;
+	align-items: center;
+	transition: transform 0.15s ease;
+}
+
+.tah-placeholder-toggle-icon svg {
+	width: 14px;
+	height: 14px;
+}
+
+.tah-placeholder-toggle.is-open .tah-placeholder-toggle-icon {
+	transform: rotate(90deg);
+}
+
 .tah-placeholder-panel {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

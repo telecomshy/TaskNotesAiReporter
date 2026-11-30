@@ -337,7 +337,8 @@ test("占位符面板默认折叠依赖的全局 tah-hidden 规则存在", () =>
 	);
 });
 
-test("模板编辑弹窗：占位符面板默认收起，展开后 15 个 chip 可插入光标处", () => {	const h = renderSettingsTabHarness({
+test("模板编辑弹窗：占位符面板默认收起，展开后 15 个 chip 可插入光标处", () => {
+	const h = renderSettingsTabHarness({
 		mutate: (state) => {
 			state.templates = [{ id: "tpl_a", name: "模板 A", content: "" }];
 		},
@@ -350,8 +351,14 @@ test("模板编辑弹窗：占位符面板默认收起，展开后 15 个 chip �
 	assert.ok(panel.hasClass("tah-hidden"), "默认收起");
 	assert.equal(modal.contentEl.querySelectorAll(".tah-placeholder-chip").length, 15);
 
-	modal.contentEl.querySelector(".tah-placeholder-toggle")!.fire("click");
+	const toggle = modal.contentEl.querySelector(".tah-placeholder-toggle")!;
+	assert.ok(
+		toggle.querySelector(".tah-placeholder-toggle-icon"),
+		"折叠箭头放在文字前面"
+	);
+	toggle.fire("click");
 	assert.ok(!panel.hasClass("tah-hidden"), "点击后展开");
+	assert.ok(toggle.hasClass("is-open"), "展开后箭头转为朝下");
 
 	const textarea = modal.contentEl.querySelector(".tah-template-content-input")!;
 	textarea.value = "abc";

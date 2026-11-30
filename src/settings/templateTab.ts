@@ -5,7 +5,7 @@
  * 展开后按组显示 chip，点击插入到 textarea 光标处（纯函数在 core/templatePlaceholders）。
  */
 
-import { Modal, Notice, Setting, type App } from "obsidian";
+import { Modal, Notice, Setting, setIcon, type App } from "obsidian";
 import type { ReportTemplate } from "../types";
 import type { Translator } from "../i18n";
 import type { AppSettings } from "./appSettings";
@@ -157,9 +157,14 @@ class TemplateEditModal extends Modal {
 	private renderPlaceholderPanel(): void {
 		const t = this.t;
 		const wrap = this.contentEl.createDiv({ cls: "tah-placeholder-disclosure" });
-		const toggle = wrap.createEl("button", {
+		const toggle = wrap.createEl("button", { cls: "tah-placeholder-toggle" });
+		const icon = toggle.createSpan({
+			cls: "tah-placeholder-toggle-icon",
+			attr: { "aria-hidden": "true" },
+		});
+		setIcon(icon, "chevron-right");
+		toggle.createSpan({
 			text: t("template.placeholdersToggle", { count: TEMPLATE_PLACEHOLDER_COUNT }),
-			cls: "tah-placeholder-toggle",
 		});
 		const panel = wrap.createDiv({ cls: "tah-placeholder-panel tah-hidden" });
 
